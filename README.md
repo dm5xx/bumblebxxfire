@@ -26,6 +26,23 @@ Platzhalter in URL und POST-Body: `{key}` (Kachel-Nummer), `{device}` (Layout-ID
 
 Konfiguration: `config.json` im Electron-`userData`-Ordner (Pfad steht unten rechts in der App).
 
+## Key-Profile (schnell wechseln)
+
+Oben in der Leiste steht das **Profil-Auswahlfeld**: ein Klick wechselt sofort zwischen kompletten
+Belegungen (Bindings, Labels, URLs, LED-/Push-Farben je Gerät) – die Launchpad-LEDs werden beim
+Wechsel neu gesetzt.
+
+| Knopf | Wirkung |
+|---|---|
+| `+ neu` | neues Profil als **Kopie** des aktuellen (Name per Dialog) |
+| `✎` | Profil umbenennen |
+| `🗑` | Profil löschen (das letzte bleibt) |
+| `⇩ Datei` | Profil als JSON exportieren (`bumblebxxfire-<name>.json`) |
+| `⇧ Datei` | Profil aus JSON importieren (Name wird bei Kollision zu `<name>-2`) |
+
+Alle Profile liegen in einer `config.json` (Electron-`userData`); ein altes v1-Format
+(`{devices: …}`) wird beim Start automatisch zum Profil „Standard" migriert.
+
 ## Listener (Mitschnitt)
 
 Unten links läuft ein Mitschnitt: **jeder** HID-Report des verbundenen Pads (alle Kollektionen) und
