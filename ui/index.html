@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>BubleBXXFire</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="top">
+  <div class="logo">BUBLEBXXFIRE<small>MACRO KEYPAD LAUNCHPAD</small></div>
+  <div class="spacer"></div>
+  <select id="deviceSelect" title="Gerät wählen"></select>
+  <button id="connectBtn" class="btn primary">Verbinden</button>
+  <span id="link" class="link off">nicht verbunden</span>
+</header>
+
+<main>
+  <section class="panel" id="padPanel">
+    <div class="panel-head">
+      <span class="k">Keypad</span>
+      <span id="padName" class="mut">–</span>
+      <div class="spacer"></div>
+      <button id="learnBtn" class="btn">Taste anlernen</button>
+      <button id="unbindBtn" class="btn ghost" title="Bindung der gewählten Kachel löschen">Bindung lösen</button>
+    </div>
+    <div id="pad" class="pad"></div>
+    <p id="hint" class="mut small"></p>
+  </section>
+
+  <aside class="panel" id="side">
+    <div class="panel-head"><span class="k">Kachel</span><span id="tileTitle" class="mut">keine gewählt</span></div>
+
+    <label>Bezeichnung<input id="fLabel" maxlength="40" placeholder="z. B. SSA2 Portal"></label>
+    <div class="row">
+      <label>Modus
+        <select id="fMode">
+          <option value="http">HTTP-Aufruf (still)</option>
+          <option value="open">Im Browser öffnen</option>
+        </select>
+      </label>
+      <label>Methode
+        <select id="fMethod"><option>GET</option><option>POST</option></select>
+      </label>
+    </div>
+    <label>URL-Kommando<input id="fUrl" placeholder="http://127.0.0.1:3000/api/…"></label>
+    <label class="bodyRow">POST-Body (optional)<textarea id="fBody" rows="2" placeholder='{"button":"flex-frei"}'></textarea></label>
+    <div class="row">
+      <button id="testBtn" class="btn primary">Testen</button>
+      <button id="saveBtn" class="btn">Speichern</button>
+    </div>
+    <div id="bindInfo" class="mut small"></div>
+
+    <div class="panel-head" style="margin-top:14px"><span class="k">Verlauf</span><button id="clearLog" class="btn ghost small">leeren</button></div>
+    <div id="log" class="log"></div>
+    <p class="mut small">Platzhalter in URL/Body: <code>{key}</code> <code>{device}</code> <code>{time}</code> <code>{count}</code></p>
+    <p id="cfgPath" class="mut small"></p>
+  </aside>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

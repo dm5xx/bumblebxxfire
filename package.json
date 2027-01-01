@@ -1,0 +1,17 @@
+{
+  "name": "bublebxxfire",
+  "productName": "BubleBXXFire",
+  "version": "0.1.0",
+  "description": "Macro keypads (USB HID) as a launch pad: visualised keyboard, one URL command per key",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/layouts.test.js"
+  },
+  "author": "DM5XX",
+  "license": "MIT",
+  "private": true,
+  "devDependencies": {
+    "electron": "^33.0.0"
+  }
+}
