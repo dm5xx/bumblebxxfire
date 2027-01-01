@@ -1,4 +1,4 @@
-/* BubleBXXFire - Electron main process.
+﻿/* BubleBXXFire - Electron main process.
  *
  * The renderer talks to the pads through WebHID (navigator.hid).  Electron asks us for
  * permission and which device may be opened; we allow HID and pick the device the
@@ -12,6 +12,10 @@ const actions = require('./actions');
 
 let mainWindow = null;
 let preferredDeviceId = null;
+
+// Chromium's HID block list hides keyboard/mouse collections from WebHID.  A macro pad *is* a
+// keyboard, so the list must be off for this app (otherwise the listener stays silent).
+app.commandLine.appendSwitch('disable-hid-blocklist');
 
 function configPath() {
   return path.join(app.getPath('userData'), 'config.json');
@@ -58,7 +62,9 @@ app.whenReady().then(() => {
   const ses = session.defaultSession;
 
   // WebHID permission: allow it, and remember the grant for the devices we touch
-  ses.setPermissionCheckHandler((_wc, permission) => permission === 'hid');
+  ses.setPermissionCheckHandler((_wc, permission) =>
+    ['hid', 'midi', 'midiSysex', 'sysex'].includes(permission)
+  );
   ses.setDevicePermissionHandler((details) => details.deviceType === 'hid');
 
   // Which device to open when the page calls navigator.hid.requestDevice()
@@ -107,3 +113,4 @@ app.whenReady().then(() => {
 app.on('window-all-closed', () => {
   app.quit();
 });
+

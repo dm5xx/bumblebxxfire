@@ -12,10 +12,12 @@
   <div class="spacer"></div>
   <select id="deviceSelect" title="Gerät wählen"></select>
   <button id="connectBtn" class="btn primary">Verbinden</button>
+  <button id="midiBtn" class="btn" title="Novation Launchpad Mini (MK1–MK3) über MIDI">MIDI verbinden</button>
   <span id="link" class="link off">nicht verbunden</span>
 </header>
 
 <main>
+  <div class="left">
   <section class="panel" id="padPanel">
     <div class="panel-head">
       <span class="k">Keypad</span>
@@ -27,6 +29,19 @@
     <div id="pad" class="pad"></div>
     <p id="hint" class="mut small"></p>
   </section>
+
+  <section class="panel" id="monitorPanel">
+    <div class="panel-head">
+      <span class="k">Mitschnitt</span>
+      <span id="monCount" class="mut">0 Reports</span>
+      <div class="spacer"></div>
+      <label class="inline"><input type="checkbox" id="monHideEmpty" checked> Loslassen/leer ausblenden</label>
+      <button id="monClear" class="btn ghost small">leeren</button>
+    </div>
+    <div id="monitor" class="monitor"><div class="mut small">noch nichts mitgehört – Keypad verbinden, dann eine Taste drücken.</div></div>
+    <p class="mut small">Jede Zeile ist ein HID-Report des verbundenen Keypads (alle Kollektionen). „→ Kachel" bindet genau diesen Code an die gewählte Kachel.</p>
+  </section>
+  </div>
 
   <aside class="panel" id="side">
     <div class="panel-head"><span class="k">Kachel</span><span id="tileTitle" class="mut">keine gewählt</span></div>
@@ -48,6 +63,16 @@
     <div class="row">
       <button id="testBtn" class="btn primary">Testen</button>
       <button id="saveBtn" class="btn">Speichern</button>
+    </div>
+    <div id="midiBox">
+      <div class="row">
+        <label>LED-Farbe (0–127)<input id="fColor" type="number" min="0" max="127" value="0"></label>
+        <label>Farbe beim Drücken<input id="fPushColor" type="number" min="0" max="127" value="0"></label>
+      </div>
+      <div class="row">
+        <button id="ledBtn" class="btn small">LED testen</button>
+        <span class="mut small">Launchpad-Palette: 0 = aus; gilt für alle Kacheln der Auswahl (Shift-Klick = Gruppe)</span>
+      </div>
     </div>
     <div id="bindInfo" class="mut small"></div>
 

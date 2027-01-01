@@ -17,6 +17,12 @@ function grid(cols, rows, startX = 0, startY = 0) {
   return keys;
 }
 
+/* Novation Launchpad Mini: 8x8 grid + 8 buttons in the top row (MIDI, not HID).
+ * y = 0 is the top row of buttons, y = 1..8 the play grid. */
+function launchpad() {
+  return { cols: 8, rows: 9, keys: grid(8, 8, 0, 1), knobs: Array.from({ length: 8 }, (_, i) => ({ id: `top-${i}`, x: i, y: 0 })) };
+}
+
 const DEVICES = [
   {
     id: 'sayodevice-o3c',
@@ -96,9 +102,17 @@ const DEVICES = [
   },
   {
     id: 'mirabox-streamdock-n3',
-    name: 'Mirabox Stream Dock N3 (6 LCD keys + 3 knobs)',
+    name: 'Mirabox Stream Dock N3 / Ajazz AKP03 (6 LCD keys + 3 knobs)',
     kind: 'streamdeck',
-    match: { name: /mirabox|stream ?dock|n3/i },
+    match: {
+      name: /mirabox|stream ?dock|\bn3\b|akp0?3|soomfon|skyrider/i,
+      pairs: [
+        [0x0300, 0x1001], [0x0300, 0x1002], [0x0300, 0x1003],
+        [0x0300, 0x3002], [0x0300, 0x3003],
+        [0x6602, 0x1000], [0x6602, 0x1002], [0x6603, 0x1002], [0x6603, 0x1003],
+        [0x1500, 0x3001], [0x0b00, 0x1001], [0x5548, 0x1001], [0x0200, 0x2000],
+      ],
+    },
     cols: 3,
     rows: 3,
     keys: grid(3, 2),
@@ -108,6 +122,24 @@ const DEVICES = [
       { id: 'knob-2', x: 2, y: 2 },
     ],
     lcd: { x: 0, y: 0, w: 3, h: 2, label: '6 LCD keys' },
+  },
+  {
+    id: 'launchpad-mini-mk3',
+    name: 'Novation Launchpad Mini MK3 (8×8 + 8, MIDI, RGB)',
+    kind: 'midi',
+    midi: true,
+    match: { name: /launchpad.*mk3|mk3.*launchpad|launchpad mini 3/i },
+    ...launchpad(),
+    notes: 'MIDI: Note-On = Key, Note-On an das Gerät = LED (Velocity 0–127 = Farbe der 128er-Palette, 0 = aus). MK3 zusätzlich RGB per SysEx.',
+  },
+  {
+    id: 'launchpad-mini',
+    name: 'Novation Launchpad Mini MK1/MK2 (8×8 + 8, MIDI)',
+    kind: 'midi',
+    midi: true,
+    match: { name: /launchpad/i },
+    ...launchpad(),
+    notes: 'MIDI: Note-On = Key, Note-On an das Gerät = LED-Farbe (Velocity 0–127, 0 = aus). Noten werden beim Drücken gelernt.',
   },
   {
     id: 'keyboard-3mode',
@@ -140,8 +172,9 @@ function byId(id) {
 /** Device entry for a HID device {vendorId, productId, productName}. */
 /* Most specific name pattern first – "16 Key Knob Macro Pad" must not land on the 3-key pad. */
 const PRIORITY = [
-  'sayodevice-o3c', 'mirabox-streamdock-n3', 'keypad-16-3knob', 'keypad-24',
-  'lcd-keypad-8', 'keypad-12', 'keypad-16', 'keyboard-3mode', 'macropad-3knob',
+  'sayodevice-o3c', 'mirabox-streamdock-n3', 'launchpad-mini-mk3', 'launchpad-mini',
+  'keypad-16-3knob', 'keypad-24', 'lcd-keypad-8', 'keypad-12', 'keypad-16',
+  'keyboard-3mode', 'macropad-3knob',
 ];
 
 function pick(device) {
@@ -152,6 +185,12 @@ function pick(device) {
     ? DEVICES.find((d) => d.match.vid === vid && d.match.pid === pid)
     : null;
   if (exact) return exact;
+  if (vid !== undefined && pid !== undefined) {
+    const pair = DEVICES.find(
+      (d) => Array.isArray(d.match.pairs) && d.match.pairs.some(([v, p]) => v === vid && p === pid)
+    );
+    if (pair) return pair;
+  }
   for (const id of PRIORITY) {
     const d = DEVICES.find((x) => x.id === id);
     if (d && d.match.name && d.match.name.test(name)) return d;

@@ -9,8 +9,14 @@ const state = {
   deviceKey: null,
   layout: null,
   selected: 0,
+  selectedSet: new Set([0]),
   learning: null,
   device: null,
+  openedDevices: [],
+  devices: [],
+  midiDevices: [],
+  midiOut: null,
+  monCount: 0,
   hits: {},
 };
 
@@ -52,7 +58,7 @@ function connectedDevices() {
 
 async function refreshDeviceList(selectKey) {
   const list = await connectedDevices();
-  state.devices = list;
+  state.devices = list.concat(state.midiDevices || []);
   const sel = $('deviceSelect');
   sel.innerHTML = '';
   if (!list.length) {
@@ -91,6 +97,7 @@ function useDevice(key) {
   }
   deviceConfig().layoutId = state.layout.id;
   state.selected = 0;
+  state.selectedSet = new Set([0]);
   state.learning = null;
   renderPad();
   renderEditor();
@@ -110,54 +117,106 @@ async function connectDevice() {
 }
 
 async function openDevice(dev) {
-  if (state.device && state.device !== dev) {
-    try { await state.device.close(); } catch (e) { /* already gone */ }
+  for (const old of state.openedDevices || []) {
+    try { await old.close(); } catch (e) { /* already gone */ }
   }
-  if (!dev.opened) await dev.open();
-  state.device = dev;
-  dev.oninputreport = onReport;
-  $('link').className = 'link on';
-  $('link').textContent = `verbunden: ${dev.productName || 'HID'} (${dev.vendorId.toString(16)}:${dev.productId.toString(16)})`;
-  log(`verbunden mit ${dev.productName || 'HID'} – Usage Page 0x${(dev.collections[0] && dev.collections[0].usagePage || 0).toString(16)}`);
-}
-
-/* ---- reports ------------------------------------------------------------- */
-
-function hex(view, from, to) {
-  const out = [];
-  for (let i = from; i < to && i < view.byteLength; i++) {
-    out.push(view.getUint8(i).toString(16).padStart(2, '0'));
-  }
-  return out.join(' ');
-}
-
-/** One HID input report -> the code that identifies the key.
- *  Keyboard collections: byte0 = modifiers, byte1 = reserved, bytes 2.. = usage codes.
- *  Vendor collections: report id + the first bytes (learned, not interpreted).
- */
-function codeFromReport(event) {
-  const view = event.data;
-  const len = view.byteLength;
-  const reportId = event.reportId;
-  if (len >= 3 && len <= 8 && view.getUint8(1) === 0) {
-    const mod = view.getUint8(0);
-    for (let i = 2; i < len; i++) {
-      const usage = view.getUint8(i);
-      if (usage) return { code: `k${mod}:${usage}`, what: `HID-Tastatur mod=${mod} usage=0x${usage.toString(16)}` };
+  // every collection of the pad (keyboard + consumer + vendor) so the listener sees everything
+  const same = (state.devices || []).filter(
+    (d) => d.vendorId === dev.vendorId && d.productId === dev.productId
+  );
+  const targets = same.length ? same : [dev];
+  const opened = [];
+  for (const d of targets) {
+    try {
+      if (!d.opened) await d.open();
+      d.oninputreport = onReport;
+      opened.push(d);
+    } catch (error) {
+      log(`Kollektion ${d.collection && d.collection.usagePage ? '0x' + d.collection.usagePage.toString(16) : '?'} nicht zu öffnen: ${error.message}`, true);
     }
-    return null; // key released / empty
   }
-  if (len >= 2) {
-    return {
-      code: `r${reportId}:${hex(view, 0, 6)}`,
-      what: `Report 0x${reportId.toString(16)}: ${hex(view, 0, Math.min(len, 12))}`,
-    };
+  state.device = opened[0] || dev;
+  state.openedDevices = opened;
+  $('link').className = 'link on';
+  $('link').textContent = `verbunden: ${dev.productName || 'HID'} (${dev.vendorId.toString(16)}:${dev.productId.toString(16)}) · ${opened.length} Kollektion(en)`;
+  const pages = opened
+    .map((d) => (d.collection && d.collection.usagePage ? '0x' + d.collection.usagePage.toString(16) : '?'))
+    .join(', ');
+  log(`verbunden mit ${dev.productName || 'HID'} – Kollektionen: ${pages || 'eine'}`);
+  if (!opened.length) log('keine Kollektion konnte geöffnet werden (WebHID-Blocklist? Herstellersoftware offen?)', true);
+}
+
+/* ---- reports / listener -------------------------------------------------- */
+
+function reportBytes(event) {
+  const view = event.data;
+  return Array.from(new Uint8Array(view.buffer, view.byteOffset, view.byteLength));
+}
+
+function codeFromReport(event) {
+  return api.reports.decode(reportBytes(event), event.reportId);
+}
+
+/** One line per HID report in the monitor; the button binds that code to the selected tile. */
+function monitorAdd(reportId, bytes, decoded) {
+  const hideEmpty = $('monHideEmpty').checked;
+  state.monCount = (state.monCount || 0) + 1;
+  $('monCount').textContent = `${state.monCount} Reports`;
+  if (!decoded && hideEmpty) return;
+
+  const box = $('monitor');
+  if (box.firstElementChild && box.firstElementChild.className === 'mut small') box.innerHTML = '';
+
+  const row = document.createElement('div');
+  row.className = 'mon-row' + (decoded ? '' : ' empty');
+
+  const time = document.createElement('span');
+  time.className = 't';
+  time.textContent = new Date().toLocaleTimeString();
+
+  const what = document.createElement('span');
+  what.className = 'w';
+  what.innerHTML = decoded
+    ? `<span class="code">${escapeHtml(decoded.code)}</span>  ${escapeHtml(decoded.what)}`
+    : escapeHtml(api.reports.describe(decoded, bytes));
+
+  row.appendChild(time);
+  row.appendChild(what);
+
+  if (decoded) {
+    const cfg = deviceConfig();
+    const boundTile = cfg.bindings[decoded.code];
+    if (boundTile != null) row.classList.add('bound');
+    const btn = document.createElement('button');
+    btn.className = 'btn small';
+    btn.textContent = boundTile != null ? `Kachel ${boundTile} ✓` : `→ Kachel ${state.selected}`;
+    btn.title = 'Diesen HID-Code an die gewählte Kachel binden';
+    btn.onclick = () => bindCode(decoded.code, state.selected);
+    row.appendChild(btn);
+  } else {
+    row.appendChild(document.createElement('span'));
   }
-  return null;
+
+  box.prepend(row);
+  while (box.childElementCount > 120) box.lastElementChild.remove();
+}
+
+function bindCode(code, tile) {
+  const cfg = deviceConfig();
+  for (const [known, idx] of Object.entries(cfg.bindings)) {
+    if (idx === tile) delete cfg.bindings[known];
+  }
+  cfg.bindings[code] = tile;
+  persist();
+  log(`gebunden: ${code}  →  Kachel ${tile}`);
+  renderPad();
+  renderEditor();
 }
 
 async function onReport(event) {
-  const decoded = codeFromReport(event);
+  const bytes = reportBytes(event);
+  const decoded = api.reports.decode(bytes, event.reportId);
+  monitorAdd(event.reportId, bytes, decoded);
   if (!decoded) return;
   const cfg = deviceConfig();
 
@@ -181,6 +240,85 @@ async function onReport(event) {
     return;
   }
   await runTile(tile, decoded.what);
+}
+
+/* ---- MIDI (Novation Launchpad Mini MK1–MK3) ----------------------------- */
+
+async function connectMidi() {
+  if (!navigator.requestMIDIAccess) {
+    log('WebMIDI ist hier nicht verfügbar', true);
+    return;
+  }
+  try {
+    const access = await navigator.requestMIDIAccess({ sysex: true });
+    state.midi = access;
+    const inputs = [...access.inputs.values()];
+    const outputs = [...access.outputs.values()];
+    if (!inputs.length) {
+      log('kein MIDI-Eingang gefunden – Launchpad angeschlossen und eingeschaltet?', true);
+      return;
+    }
+    for (const input of inputs) input.onmidimessage = onMidi;
+    state.midiOut = outputs[0] || null;
+    const name = (inputs[0].name || 'MIDI').trim();
+    const pseudo = { vendorId: 0xffff, productId: 0x0001, productName: name };
+    state.midiDevices = [pseudo];
+    await refreshDeviceList(deviceKeyOf(pseudo));
+    $('link').className = 'link on';
+    $('link').textContent = `MIDI: ${name} (${inputs.length} In / ${outputs.length} Out)`;
+    log(`MIDI verbunden: ${name} · In: ${inputs.map((i) => i.name).join(', ')} · Out: ${outputs.map((o) => o.name).join(', ') || 'keiner'}`);
+    ledRefreshAll();
+  } catch (error) {
+    log(`MIDI fehlgeschlagen: ${error.message}`, true);
+  }
+}
+
+function onMidi(event) {
+  const bytes = Array.from(event.data);
+  const decoded = api.midi.decode(bytes);
+  if (!decoded) return; // Note-Off / Release
+  const code = api.midi.padCode(decoded);
+  monitorAdd(0, bytes, {
+    code,
+    what: `MIDI ${decoded.kind} ch${decoded.channel} #${decoded.number} vel=${decoded.value}`,
+  });
+  if (state.learning != null) {
+    const tile = state.learning;
+    state.learning = null;
+    bindCode(code, tile);
+    return;
+  }
+  const tile = deviceConfig().bindings[code];
+  if (tile == null) {
+    log(`unbekannt: ${code} (Kachel wählen und „Taste anlernen")`);
+    return;
+  }
+  ledShow(tile, 'pushColor');
+  runTile(tile, code).then(() => setTimeout(() => ledShow(tile, 'color'), 350));
+}
+
+/** MIDI note of a tile: from the learned code m<ch>:<note> (or CC number). */
+function noteOfTile(tile) {
+  const found = Object.entries(deviceConfig().bindings).find(([, idx]) => idx === tile);
+  if (!found) return null;
+  const match = /^[mc]\d+:(\d+)$/.exec(found[0]);
+  return match ? Number(match[1]) : null;
+}
+
+/** Set the key's LED to its resting colour ('color') or the pushed colour. */
+function ledShow(tile, field) {
+  if (!state.midiOut) return;
+  const note = noteOfTile(tile);
+  if (note == null) return;
+  const key = deviceConfig().keys[tile] || {};
+  const raw = field === 'pushColor' ? (key.pushColor != null ? key.pushColor : key.color) : key.color;
+  try {
+    state.midiOut.send(api.midi.setLed(note, raw));
+  } catch (error) { /* port gone */ }
+}
+
+function ledRefreshAll() {
+  for (const t of tiles()) ledShow(t.index, 'color');
 }
 
 /* ---- tiles --------------------------------------------------------------- */
@@ -223,7 +361,7 @@ function renderPad() {
     const code = codeOfTile(t.index);
     const el = document.createElement('div');
     el.className = 'tile' + (t.knob ? ' knob' : '') + (code ? ' bound' : '') +
-      (t.index === state.selected ? ' sel' : '') +
+      (state.selectedSet.has(t.index) ? ' sel' : '') +
       (state.learning === t.index ? ' learnwait' : '');
     el.style.gridColumn = `${t.x + 1}`;
     el.style.gridRow = `${t.y + 1}`;
@@ -233,7 +371,13 @@ function renderPad() {
       `<span class="url">${escapeHtml(key.url || (code ? 'noch keine URL' : 'unbelegt'))}</span>` +
       `<span class="code">${code ? escapeHtml(code) : ''}</span>` +
       (state.hits[t.index] ? `<span class="hits">${state.hits[t.index]}×</span>` : '');
-    el.onclick = () => {
+    el.onclick = (event) => {
+      if (event.shiftKey) {
+        if (state.selectedSet.has(t.index) && state.selectedSet.size > 1) state.selectedSet.delete(t.index);
+        else state.selectedSet.add(t.index);
+      } else {
+        state.selectedSet = new Set([t.index]);
+      }
       state.selected = t.index;
       state.learning = null;
       renderPad();
@@ -254,31 +398,45 @@ function renderEditor() {
   const cfg = deviceConfig();
   const key = cfg.keys[state.selected] || {};
   const code = codeOfTile(state.selected);
-  $('tileTitle').textContent = `Taste ${state.selected}`;
+  const n = state.selectedSet.size;
+  $('tileTitle').textContent = n > 1 ? `${n} Kacheln gewählt (Farbe gilt für alle)` : `Taste ${state.selected}`;
   $('fLabel').value = key.label || '';
   $('fMode').value = key.mode || 'http';
   $('fMethod').value = (key.method || 'GET').toUpperCase();
   $('fUrl').value = key.url || '';
   $('fBody').value = key.body || '';
+  $('fColor').value = key.color == null ? 0 : key.color;
+  $('fPushColor').value = key.pushColor == null ? 0 : key.pushColor;
   $('bindInfo').textContent = code
     ? `gelernte Taste: ${code}`
-    : 'noch kein HID-Code gelernt – Kachel wählen, „Taste anlernen", dann die Taste am Keypad drücken';
+    : 'noch kein Code gelernt – Kachel wählen, „Taste anlernen", dann die Taste am Keypad drücken';
   $('learnBtn').textContent = state.learning == null ? 'Taste anlernen' : `warte auf Tastendruck (Kachel ${state.learning}) …`;
   $('learnBtn').className = 'btn' + (state.learning == null ? '' : ' learning');
+  $('midiBox').hidden = !(state.layout && state.layout.midi);
 }
 
 function saveKey() {
   const cfg = deviceConfig();
-  cfg.keys[state.selected] = {
+  const tilesSel = [...state.selectedSet];
+  // colours apply to every tile of the selection (group), the URL fields to the primary tile
+  for (const idx of tilesSel) {
+    const prev = cfg.keys[idx] || {};
+    cfg.keys[idx] = Object.assign({}, prev, {
+      color: api.midi ? api.midi.clampColor($('fColor').value) : prev.color,
+      pushColor: api.midi ? api.midi.clampColor($('fPushColor').value) : prev.pushColor,
+    });
+  }
+  cfg.keys[state.selected] = Object.assign(cfg.keys[state.selected] || {}, {
     label: $('fLabel').value.trim().slice(0, 40),
     mode: $('fMode').value,
     method: $('fMethod').value,
     url: $('fUrl').value.trim(),
     body: $('fBody').value,
-  };
+  });
   persist();
   renderPad();
-  log(`Kachel ${state.selected} gespeichert: ${cfg.keys[state.selected].url || '(leer)'}`);
+  for (const idx of tilesSel) ledShow(idx, 'color');
+  log(`Kachel ${tilesSel.join(', ')} gespeichert: ${cfg.keys[state.selected].url || '(leer)'}`);
 }
 
 function learn() {
@@ -354,11 +512,21 @@ async function init() {
     log(`Bindung von Kachel ${state.selected} gelöst`);
   };
   $('saveBtn').onclick = saveKey;
+  $('midiBtn').onclick = connectMidi;
+  $('ledBtn').onclick = () => {
+    saveKey();
+    for (const idx of state.selectedSet) ledShow(idx, 'color');
+  };
   $('testBtn').onclick = async () => {
     saveKey();
     await runTile(state.selected, 'test');
   };
   $('clearLog').onclick = () => { $('log').innerHTML = ''; };
+  $('monClear').onclick = () => {
+    $('monitor').innerHTML = '<div class="mut small">geleert</div>';
+    state.monCount = 0;
+    $('monCount').textContent = '0 Reports';
+  };
 
   window.bxxf.onHidChanged(() => refreshDeviceList(state.deviceKey));
 

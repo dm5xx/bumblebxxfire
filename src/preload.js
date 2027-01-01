@@ -1,9 +1,11 @@
-/* Bridge between the page and the main process (contextIsolation on). */
+﻿/* Bridge between the page and the main process (contextIsolation on). */
 
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('bxxf', {
   layout: require('./layouts'),
+  reports: require('./reports'),
+  midi: require('./midi'),
   loadConfig: () => ipcRenderer.invoke('config:load'),
   saveConfig: (data) => ipcRenderer.invoke('config:save', data),
   configPath: () => ipcRenderer.invoke('config:path'),
@@ -14,3 +16,4 @@ contextBridge.exposeInMainWorld('bxxf', {
     ipcRenderer.on('hid:changed', (_event, device) => handler(device));
   },
 });
+

@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const layouts = require('../src/layouts');
 const actions = require('../src/actions');
+const reports = require('../src/reports');
+const midi = require('../src/midi');
 
 let failures = 0;
 async function test(name, fn) {
@@ -90,6 +92,65 @@ async function test(name, fn) {
     assert.deepEqual(opened, ['https://example.org/a']);
     const bad = await actions.run({ url: 'javascript:alert(1)', mode: 'open' }, {}, async () => {});
     assert.equal(bad.ok, false);
+  });
+
+  await test('Tastatur-Report: Modifier + Usage ergeben den Code', () => {
+    const d = reports.decode([0x02, 0x00, 0x04, 0, 0, 0, 0, 0], 1);
+    assert.equal(d.kind, 'keyboard');
+    assert.equal(d.code, 'k2:4');
+    const plain = reports.decode([0x00, 0x00, 0x00, 0x68, 0, 0, 0, 0], 1);
+    assert.equal(plain.code, 'k0:104');
+  });
+
+  await test('Loslassen (leerer Report) ergibt null', () => {
+    assert.equal(reports.decode([0, 0, 0, 0, 0, 0, 0, 0], 1), null);
+    assert.equal(reports.decode([0x00, 0x00, 0x00], 1), null);
+  });
+
+  await test('Vendor-Report: Report-ID und erste Bytes sind der Code', () => {
+    const vendor = [0x21, 0x12, 0x00, 0x00, 0x3c, 0x00, 0x11, 0x04];
+    const d = reports.decode(vendor, 0x02);
+    assert.equal(d.kind, 'vendor');
+    assert.equal(d.code, 'r2:21 12 00 00 3c 00');
+    assert.match(d.what, /Report 0x2: 21 12 00 00 3c 00 11 04/);
+  });
+
+  await test('describe liefert eine Zeile, auch fuer leere Reports', () => {
+    assert.match(reports.describe(null, [0, 0]), /Loslassen/);
+    assert.match(reports.describe({ code: 'k0:4', what: 'x' }, [0, 0, 4]), /k0:4/);
+  });
+
+  await test('Launchpad Mini wird als MIDI-Geraet erkannt (8x8 + 8)', () => {
+    const mk3 = layouts.pick({ productName: 'Launchpad Mini MK3 LPMiniMK3 MIDI' });
+    assert.equal(mk3.id, 'launchpad-mini-mk3');
+    assert.equal(mk3.midi, true);
+    assert.equal(layouts.tileCount(mk3), 72);
+    const mk2 = layouts.pick({ productName: 'Launchpad Mini' });
+    assert.equal(mk2.id, 'launchpad-mini');
+  });
+
+  await test('MIDI: Note-On ist ein Tastendruck, Release nicht', () => {
+    const press = midi.decode([0x90, 0x0b, 0x7f]);
+    assert.deepEqual(press, { kind: 'note', channel: 0, number: 11, value: 127 });
+    assert.equal(midi.padCode(press), 'm0:11');
+    assert.equal(midi.decode([0x80, 0x0b, 0x00]), null);
+    assert.equal(midi.decode([0x90, 0x0b, 0x00]), null);
+    const cc = midi.decode([0xb1, 104, 0x7f]);
+    assert.equal(cc.kind, 'cc');
+    assert.equal(midi.padCode(cc), 'c1:104');
+  });
+
+  await test('MIDI: LED-Farbe wird geklemmt, MK3-RGB-SysEx gebaut', () => {
+    assert.deepEqual(midi.setLed(11, 300), [0x90, 11, 127]);
+    assert.deepEqual(midi.setLed(11, -5), [0x90, 11, 0]);
+    assert.deepEqual(midi.setLed(11, 12, 2), [0x92, 11, 12]);
+    assert.deepEqual(midi.mk3Rgb(11, 255, 0, 128), [0xf0, 0x00, 0x20, 0x29, 0x02, 0x0d, 0x03, 0x03, 11, 127, 0, 127, 0xf7]);
+  });
+
+  await test('Mirabox N3 / Ajazz AKP03 werden ueber VID/PID erkannt', () => {
+    assert.equal(layouts.pick({ vendorId: 0x6602, productId: 0x1000, productName: 'USB Device' }).id, 'mirabox-streamdock-n3');
+    assert.equal(layouts.pick({ vendorId: 0x0300, productId: 0x1001, productName: 'AKP03' }).id, 'mirabox-streamdock-n3');
+    assert.equal(layouts.pick({ vendorId: 0x0300, productId: 0x3003, productName: 'x' }).id, 'mirabox-streamdock-n3');
   });
 
   console.log(failures ? `\n${failures} Test(s) fehlgeschlagen` : '\nalles gruen');

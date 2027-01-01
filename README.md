@@ -26,6 +26,31 @@ Platzhalter in URL und POST-Body: `{key}` (Kachel-Nummer), `{device}` (Layout-ID
 
 Konfiguration: `config.json` im Electron-`userData`-Ordner (Pfad steht unten rechts in der App).
 
+## Listener (Mitschnitt)
+
+Unten links läuft ein Mitschnitt: **jeder** HID-Report des verbundenen Pads (alle Kollektionen) und
+jede MIDI-Nachricht erscheint als Zeile mit Uhrzeit, dekodiertem Code und Rohbytes. Der Knopf rechts
+in der Zeile (`→ Kachel n`) bindet genau diesen Code an die gerade gewählte Kachel – der schnellste
+Weg, ein unbekanntes Pad einzurichten: verbinden, Taste drücken, Zeile zuordnen. „Loslassen/leer
+ausblenden" filtert die Release-Reports weg.
+
+Chromium blendet Tastatur-Collections aus WebHID normalerweise aus; die App setzt dafür
+`disable-hid-blocklist` (siehe `src/main.js`) – sonst bliebe der Mitschnitt bei Keypads stumm.
+
+## Novation Launchpad Mini (MK1–MK3, MIDI)
+
+Ein Launchpad ist **MIDI**, nicht HID: `MIDI verbinden` (WebMIDI, `navigator.requestMIDIAccess`)
+öffnet Ein- und Ausgang, das 8×8-Raster + die 8 oberen Tasten werden als 72 Kacheln gezeigt.
+
+- Taste = **Note-On** (Velocity > 0); der Code ist `m<kanal>:<note>` (CC-Tasten: `c<kanal>:<cc>`).
+  Welche Note zu welcher Kachel gehört, wird wie bei den HID-Pads **gelernt** (MK1- und MK3-Belegung
+  unterscheiden sich).
+- **LEDs**: Note-On an das Gerät mit Velocity 0–127 (Launchpad-Farbpalette, 0 = aus);
+  `LED-Farbe` und `Farbe beim Drücken` stehen im Editor, gelten für die ganze Auswahl
+  (**Shift-Klick** = Gruppe) und werden beim Drücken/Klicken sofort gezeigt.
+- Der MK3 braucht den *Programmer Mode* für freie Farben (der SysEx-Aufbau steht in `src/midi.js`
+  als `mk3Rgb`, ist aber auf keiner Hardware geprüft).
+
 ## Warum „anlernen" statt fester Tastencodes
 
 Alle gekauften Pads melden sich als **USB-HID**:
