@@ -1,4 +1,4 @@
-/* BubleBXXFire – same colours and shapes as the caesar suite page (docs/suite/index.html) */
+/* BumbleBXXFire – same colours and shapes as the caesar suite page (docs/suite/index.html) */
 :root{
   --bg:#0f1012; --panel:#1a1c20; --field:#24272d; --line:#33373f;
   --text:#f4f5f7; --mut:#a9afb8; --lime:#32cd32; --orange:#ffb347;
@@ -23,6 +23,11 @@ main{display:grid;grid-template-columns:1fr 380px;gap:14px;padding:14px;height:c
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0;overflow:auto}
 label.inline{display:flex;align-items:center;gap:6px;margin:0;font-size:11.5px;color:var(--mut)}
 label.inline input{width:auto;margin:0}
+
+/* profile switcher in the top bar */
+.sep{width:1px;height:26px;background:var(--line);margin:0 4px}
+#top select{min-width:150px}
+#top select#profileSelect{min-width:170px;font-weight:700}
 
 /* Mitschnitt (Listener) */
 .monitor{display:flex;flex-direction:column;gap:2px;font-family:ui-monospace,Consolas,monospace;font-size:11px;

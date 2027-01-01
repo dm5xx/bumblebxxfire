@@ -1,6 +1,6 @@
 {
-  "name": "bublebxxfire",
-  "productName": "BubleBXXFire",
+  "name": "bumblebxxfire",
+  "productName": "BumbleBXXFire",
   "version": "0.1.0",
   "description": "Macro keypads (USB HID) as a launch pad: visualised keyboard, one URL command per key",
   "main": "src/main.js",

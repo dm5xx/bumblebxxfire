@@ -6,6 +6,9 @@ contextBridge.exposeInMainWorld('bxxf', {
   layout: require('./layouts'),
   reports: require('./reports'),
   midi: require('./midi'),
+  profiles: require('./profiles'),
+  exportProfile: (text, name) => ipcRenderer.invoke('profile:export', text, name),
+  importProfile: () => ipcRenderer.invoke('profile:import'),
   loadConfig: () => ipcRenderer.invoke('config:load'),
   saveConfig: (data) => ipcRenderer.invoke('config:save', data),
   configPath: () => ipcRenderer.invoke('config:path'),
@@ -16,4 +19,5 @@ contextBridge.exposeInMainWorld('bxxf', {
     ipcRenderer.on('hid:changed', (_event, device) => handler(device));
   },
 });
+
 

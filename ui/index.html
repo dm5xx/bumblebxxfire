@@ -3,12 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
-<title>BubleBXXFire</title>
+<title>BumbleBXXFire</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <header id="top">
-  <div class="logo">BUBLEBXXFIRE<small>MACRO KEYPAD LAUNCHPAD</small></div>
+  <div class="logo">BUMBLEBXXFIRE<small>MACRO KEYPAD LAUNCHPAD</small></div>
+  <span class="sep"></span>
+  <select id="profileSelect" title="Key-Profil (schneller Wechsel)"></select>
+  <button id="profileNew" class="btn small" title="Neues Profil (Kopie des aktuellen)">+ neu</button>
+  <button id="profileRename" class="btn small ghost" title="Profil umbenennen">✎</button>
+  <button id="profileDel" class="btn small ghost" title="Profil löschen">🗑</button>
+  <button id="profileExp" class="btn small ghost" title="Profil als Datei speichern">⇩ Datei</button>
+  <button id="profileImp" class="btn small ghost" title="Profil aus Datei laden">⇧ Datei</button>
   <div class="spacer"></div>
   <select id="deviceSelect" title="Gerät wählen"></select>
   <button id="connectBtn" class="btn primary">Verbinden</button>

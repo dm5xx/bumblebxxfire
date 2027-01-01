@@ -1,4 +1,4 @@
-/* BubleBXXFire renderer: WebHID <-> pad layout <-> URL commands. */
+/* BumbleBXXFire renderer: WebHID <-> pad layout <-> URL commands. */
 
 const api = window.bxxf;
 const hid = navigator.hid;
@@ -29,11 +29,35 @@ function deviceKeyOf(dev) {
 
 function deviceConfig() {
   if (!state.deviceKey) return { layoutId: null, bindings: {}, keys: {} };
-  const all = state.config.devices;
+  const all = api.profiles.devicesOf(state.config);
   if (!all[state.deviceKey]) {
     all[state.deviceKey] = { layoutId: state.layout ? state.layout.id : null, bindings: {}, keys: {} };
   }
   return all[state.deviceKey];
+}
+
+/* ---- profiles ------------------------------------------------------------ */
+
+function renderProfiles() {
+  const sel = $('profileSelect');
+  sel.innerHTML = '';
+  for (const name of api.profiles.names(state.config)) {
+    const option = document.createElement('option');
+    option.value = name;
+    option.textContent = name;
+    sel.appendChild(option);
+  }
+  sel.value = api.profiles.active(state.config);
+  $('profileDel').disabled = api.profiles.names(state.config).length <= 1;
+}
+
+function switchProfile(name) {
+  if (!api.profiles.switchTo(state.config, name)) return;
+  persist();
+  if (state.deviceKey) useDevice(state.deviceKey);
+  renderProfiles();
+  ledRefreshAll();
+  log(`Profil gewechselt: ${name}`);
 }
 
 let saveTimer = null;
@@ -488,10 +512,10 @@ function log(text, bad) {
 /* ---- start --------------------------------------------------------------- */
 
 async function init() {
-  state.config = (await api.loadConfig()) || { version: 1, devices: {} };
-  if (!state.config.devices) state.config.devices = {};
+  state.config = api.profiles.migrate((await api.loadConfig()) || {});
   const info = await api.info();
   $('cfgPath').textContent = `Konfiguration: ${info.config} · Electron ${info.electron}`;
+  renderProfiles();
 
   $('deviceSelect').onchange = (event) => {
     const key = event.target.value;
@@ -513,6 +537,68 @@ async function init() {
   };
   $('saveBtn').onclick = saveKey;
   $('midiBtn').onclick = connectMidi;
+
+  $('profileSelect').onchange = (event) => switchProfile(event.target.value);
+  $('profileNew').onclick = () => {
+    const base = api.profiles.active(state.config);
+    const name = window.prompt('Name des neuen Profils (Kopie des aktuellen):', `${base} 2`);
+    if (!name) return;
+    const added = api.profiles.add(state.config, name, base);
+    if (!added) {
+      log('Profil existiert schon oder Name ist leer', true);
+      return;
+    }
+    persist();
+    renderProfiles();
+    if (state.deviceKey) useDevice(state.deviceKey);
+    ledRefreshAll();
+    log(`Profil angelegt: ${added} (Kopie von ${base})`);
+  };
+  $('profileRename').onclick = () => {
+    const from = api.profiles.active(state.config);
+    const to = window.prompt('Profil umbenennen in:', from);
+    if (!to) return;
+    const renamed = api.profiles.rename(state.config, from, to);
+    if (!renamed) {
+      log('Name leer oder schon vergeben', true);
+      return;
+    }
+    persist();
+    renderProfiles();
+    log(`Profil umbenannt: ${from} → ${renamed}`);
+  };
+  $('profileDel').onclick = () => {
+    const name = api.profiles.active(state.config);
+    if (!window.confirm(`Profil „${name}" löschen?`)) return;
+    if (!api.profiles.remove(state.config, name)) {
+      log('das letzte Profil bleibt', true);
+      return;
+    }
+    persist();
+    renderProfiles();
+    if (state.deviceKey) useDevice(state.deviceKey);
+    log(`Profil gelöscht: ${name} – aktiv: ${api.profiles.active(state.config)}`);
+  };
+  $('profileExp').onclick = async () => {
+    const name = api.profiles.active(state.config);
+    const res = await api.exportProfile(api.profiles.toFile(state.config, name), name);
+    log(res && res.ok ? `Profil gespeichert: ${res.path}` : 'Export abgebrochen');
+  };
+  $('profileImp').onclick = async () => {
+    const res = await api.importProfile();
+    if (!res || !res.ok) return;
+    const parsed = api.profiles.fromFile(res.text);
+    if (parsed.error) {
+      log(`Import: ${parsed.error}`, true);
+      return;
+    }
+    const name = api.profiles.importProfile(state.config, parsed.name, parsed.profile);
+    persist();
+    renderProfiles();
+    if (state.deviceKey) useDevice(state.deviceKey);
+    ledRefreshAll();
+    log(`Profil importiert: ${name} (aus ${res.path})`);
+  };
   $('ledBtn').onclick = () => {
     saveKey();
     for (const idx of state.selectedSet) ledShow(idx, 'color');

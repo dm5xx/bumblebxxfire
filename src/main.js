@@ -1,11 +1,11 @@
-﻿/* BubleBXXFire - Electron main process.
+﻿/* BumbleBXXFire - Electron main process.
  *
  * The renderer talks to the pads through WebHID (navigator.hid).  Electron asks us for
  * permission and which device may be opened; we allow HID and pick the device the
  * renderer asked for (or the first one on offer).
  */
 
-const { app, BrowserWindow, Menu, ipcMain, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, Menu, ipcMain, session, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const actions = require('./actions');
@@ -43,7 +43,7 @@ function createWindow() {
     minWidth: 980,
     minHeight: 640,
     backgroundColor: '#0f1012',
-    title: 'BubleBXXFire',
+    title: 'BumbleBXXFire',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -91,11 +91,30 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('action:run', async (_event, action, vars) => {
     const result = await actions.run(action, vars || {}, (url) => shell.openExternal(url));
-    if (process.env.BUBLEBXXFIRE_LOG !== '0') {
+    if (process.env.BUMBLEBXXFIRE_LOG !== '0') {
       const head = `[action] ${result.ok ? 'ok' : 'FAIL'} ${result.mode || ''} ${result.url || ''}`;
       console.log(`${head} ${result.status || ''} ${result.error || ''} ${result.ms}ms`);
     }
     return result;
+  });
+  ipcMain.handle('profile:export', async (_event, text, name) => {
+    const res = await dialog.showSaveDialog(mainWindow, {
+      title: 'Key-Profil speichern',
+      defaultPath: `bumblebxxfire-${String(name || 'profil').replace(/[^\w.-]+/g, '_')}.json`,
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    });
+    if (res.canceled || !res.filePath) return { ok: false };
+    fs.writeFileSync(res.filePath, String(text || ''), 'utf8');
+    return { ok: true, path: res.filePath };
+  });
+  ipcMain.handle('profile:import', async () => {
+    const res = await dialog.showOpenDialog(mainWindow, {
+      title: 'Key-Profil laden',
+      properties: ['openFile'],
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    });
+    if (res.canceled || !res.filePaths.length) return { ok: false };
+    return { ok: true, path: res.filePaths[0], text: fs.readFileSync(res.filePaths[0], 'utf8') };
   });
   ipcMain.handle('app:info', () => ({
     version: app.getVersion(),
@@ -113,4 +132,5 @@ app.whenReady().then(() => {
 app.on('window-all-closed', () => {
   app.quit();
 });
+
 

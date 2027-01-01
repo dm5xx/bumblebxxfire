@@ -1,4 +1,4 @@
-# BubleBXXFire
+# BumbleBXXFire
 
 Macro-Keypads (USB HID) als Startleiste: das Keypad wird visualisiert, jede Taste bekommt ein
 **URL-Kommando**. Electron-App im Look der caesar-Suite (`docs/suite/index.html`).

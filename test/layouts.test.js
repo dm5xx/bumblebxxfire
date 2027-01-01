@@ -5,6 +5,7 @@ const layouts = require('../src/layouts');
 const actions = require('../src/actions');
 const reports = require('../src/reports');
 const midi = require('../src/midi');
+const profiles = require('../src/profiles');
 
 let failures = 0;
 async function test(name, fn) {
@@ -151,6 +152,52 @@ async function test(name, fn) {
     assert.equal(layouts.pick({ vendorId: 0x6602, productId: 0x1000, productName: 'USB Device' }).id, 'mirabox-streamdock-n3');
     assert.equal(layouts.pick({ vendorId: 0x0300, productId: 0x1001, productName: 'AKP03' }).id, 'mirabox-streamdock-n3');
     assert.equal(layouts.pick({ vendorId: 0x0300, productId: 0x3003, productName: 'x' }).id, 'mirabox-streamdock-n3');
+  });
+
+  await test('Profil-Migration: v1 {devices} wird zum Standard-Profil', () => {
+    const v1 = { version: 1, devices: { 'a:b:c': { bindings: {}, keys: {} } } };
+    const c = profiles.migrate(v1);
+    assert.equal(c.version, 2);
+    assert.equal(c.activeProfile, 'Standard');
+    assert.deepEqual(profiles.names(c), ['Standard']);
+    assert.ok(profiles.devicesOf(c)['a:b:c']);
+  });
+
+  await test('Profile: anlegen als Kopie, wechseln, umbenennen, löschen (letztes bleibt)', () => {
+    const c = profiles.migrate({});
+    profiles.devicesOf(c)['dev1'] = { bindings: { 'k0:4': 0 }, keys: { 0: { url: 'http://x' } } };
+    assert.equal(profiles.add(c, 'Streaming', 'Standard'), 'Streaming');
+    assert.equal(profiles.active(c), 'Streaming');
+    assert.equal(profiles.add(c, 'Streaming'), null);
+    assert.ok(profiles.devicesOf(c, 'Streaming').dev1, 'Kopie');
+    assert.ok(profiles.devicesOf(c, 'Standard').dev1, 'Original bleibt');
+    profiles.devicesOf(c, 'Streaming').dev1.keys[0].url = 'http://geaendert';
+    assert.equal(profiles.devicesOf(c, 'Standard').dev1.keys[0].url, 'http://x', 'Kopie ist unabhaengig');
+    assert.equal(profiles.rename(c, 'Streaming', 'OBS'), 'OBS');
+    assert.equal(profiles.active(c), 'OBS');
+    assert.equal(profiles.switchTo(c, 'Standard'), true);
+    assert.equal(profiles.switchTo(c, 'gibts nicht'), false);
+    assert.equal(profiles.remove(c, 'OBS'), true);
+    assert.equal(profiles.remove(c, 'Standard'), false);
+    assert.deepEqual(profiles.names(c), ['Standard']);
+  });
+
+  await test('Profil als Datei speichern und wieder laden', () => {
+    const c = profiles.migrate({});
+    profiles.devicesOf(c)['dev1'] = {
+      bindings: { 'm0:11': 3 },
+      keys: { 3: { url: 'http://y', color: 21, pushColor: 5 } },
+    };
+    const parsed = profiles.fromFile(profiles.toFile(c, 'Standard'));
+    assert.equal(parsed.error, undefined);
+    assert.equal(parsed.name, 'Standard');
+    const c2 = profiles.migrate({});
+    profiles.devicesOf(c2)['x'] = {};
+    assert.equal(profiles.importProfile(c2, parsed.name, parsed.profile), 'Standard-2');
+    assert.deepEqual(profiles.devicesOf(c2).dev1.keys['3'], { url: 'http://y', color: 21, pushColor: 5 });
+    assert.equal(profiles.active(c2), 'Standard-2');
+    assert.equal(profiles.fromFile('kein json').error, 'Datei ist kein JSON');
+    assert.equal(profiles.fromFile('{}').error, 'kein BumbleBXXFire-Profil');
   });
 
   console.log(failures ? `\n${failures} Test(s) fehlgeschlagen` : '\nalles gruen');
