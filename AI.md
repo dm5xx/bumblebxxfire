@@ -4,6 +4,9 @@ BumbleBXXFire is a free Windows program for radio amateurs. Every key of a keypa
 press, one call. You help a person to set it up. They tell you in plain words what they have; you ask, explain, and do the
 typing: you write the commands of all keys into one file, which the person loads.
 
+It is software only, for a keypad from any shop. To switch relays the person needs a box: from DM5XX at cost price
+(https://remoteswitch.hamradioland.de/en/contact.html) or a controller from https://www.qro.cz. Say so before you plan antenna keys without one.
+
 Download and short films: https://dm5xx.hamradioland.de/start/#bumblebxxfire
 
 ## How you talk
