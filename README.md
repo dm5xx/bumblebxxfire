@@ -3,6 +3,8 @@
 **One press, one command.** BumbleBXXFire turns any keypad, knob or MIDI pad into buttons for your station: switch an
 antenna, lock the box, start a chain in SSA², open the DX cluster. Windows, German and English. [Deutsche Fassung](README.de.md)
 
+> **Software only.** A Windows program for a keypad from any shop. To switch relays you need a box: from [DM5XX at cost price](https://remoteswitch.hamradioland.de/en/contact.html), or a controller from [qro.cz](https://www.qro.cz).
+
 ![Twelve keys with names and colours, below them the last commands](docs/media/en/use.png)
 
 ## What you can do with it

@@ -3,6 +3,8 @@
 **Ein Druck, ein Befehl.** BumbleBXXFire macht aus jedem Keypad, Drehknopf oder MIDI-Pad Tasten für deine Station:
 Antenne umschalten, Box sperren, einen Ablauf in SSA² starten, das DX-Cluster öffnen. Für Windows, auf Deutsch und Englisch. [English version](README.md)
 
+> **Nur Software.** Ein Windows-Programm für ein Keypad aus dem Handel. Um Relais zu schalten, brauchst du eine Box: bei [DM5XX zum Selbstkostenpreis](https://remoteswitch.hamradioland.de/de/contact.html) oder einen Controller von [qro.cz](https://www.qro.cz).
+
 ![Zwölf Tasten mit Namen und Farben, darunter die letzten Befehle](docs/media/de/use.png)
 
 ## Was du damit machst
