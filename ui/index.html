@@ -1,94 +1,34 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; form-action 'none'; base-uri 'none'">
 <title>BumbleBXXFire</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<header id="top">
-  <div class="logo">BUMBLEBXXFIRE<small>MACRO KEYPAD LAUNCHPAD</small></div>
-  <span class="sep"></span>
-  <select id="profileSelect" title="Key-Profil (schneller Wechsel)"></select>
-  <button id="profileNew" class="btn small" title="Neues Profil (Kopie des aktuellen)">+ neu</button>
-  <button id="profileRename" class="btn small ghost" title="Profil umbenennen">✎</button>
-  <button id="profileDel" class="btn small ghost" title="Profil löschen">🗑</button>
-  <button id="profileExp" class="btn small ghost" title="Profil als Datei speichern">⇩ Datei</button>
-  <button id="profileImp" class="btn small ghost" title="Profil aus Datei laden">⇧ Datei</button>
-  <div class="spacer"></div>
-  <select id="deviceSelect" title="Gerät wählen"></select>
-  <button id="connectBtn" class="btn primary">Verbinden</button>
-  <button id="midiBtn" class="btn" title="Novation Launchpad Mini (MK1–MK3) über MIDI">MIDI verbinden</button>
-  <span id="link" class="link off">nicht verbunden</span>
+<header>
+  <h1><img src="logo.svg" alt="BumbleBXXFire, Fire as Hell"></h1>
+  <nav id="nav" role="tablist"></nav>
+  <div class="badges" id="badges"></div>
 </header>
-
 <main>
-  <div class="left">
-  <section class="panel" id="padPanel">
-    <div class="panel-head">
-      <span class="k">Keypad</span>
-      <span id="padName" class="mut">–</span>
-      <div class="spacer"></div>
-      <button id="learnBtn" class="btn">Taste anlernen</button>
-      <button id="unbindBtn" class="btn ghost" title="Bindung der gewählten Kachel löschen">Bindung lösen</button>
-    </div>
-    <div id="pad" class="pad"></div>
-    <p id="hint" class="mut small"></p>
-  </section>
-
-  <section class="panel" id="monitorPanel">
-    <div class="panel-head">
-      <span class="k">Mitschnitt</span>
-      <span id="monCount" class="mut">0 Reports</span>
-      <div class="spacer"></div>
-      <label class="inline"><input type="checkbox" id="monHideEmpty" checked> Loslassen/leer ausblenden</label>
-      <button id="monClear" class="btn ghost small">leeren</button>
-    </div>
-    <div id="monitor" class="monitor"><div class="mut small">noch nichts mitgehört – Keypad verbinden, dann eine Taste drücken.</div></div>
-    <p class="mut small">Jede Zeile ist ein HID-Report des verbundenen Keypads (alle Kollektionen). „→ Kachel" bindet genau diesen Code an die gewählte Kachel.</p>
-  </section>
-  </div>
-
-  <aside class="panel" id="side">
-    <div class="panel-head"><span class="k">Kachel</span><span id="tileTitle" class="mut">keine gewählt</span></div>
-
-    <label>Bezeichnung<input id="fLabel" maxlength="40" placeholder="z. B. SSA2 Portal"></label>
-    <div class="row">
-      <label>Modus
-        <select id="fMode">
-          <option value="http">HTTP-Aufruf (still)</option>
-          <option value="open">Im Browser öffnen</option>
-        </select>
-      </label>
-      <label>Methode
-        <select id="fMethod"><option>GET</option><option>POST</option></select>
-      </label>
-    </div>
-    <label>URL-Kommando<input id="fUrl" placeholder="http://127.0.0.1:3000/api/…"></label>
-    <label class="bodyRow">POST-Body (optional)<textarea id="fBody" rows="2" placeholder='{"button":"flex-frei"}'></textarea></label>
-    <div class="row">
-      <button id="testBtn" class="btn primary">Testen</button>
-      <button id="saveBtn" class="btn">Speichern</button>
-    </div>
-    <div id="midiBox">
-      <div class="row">
-        <label>LED-Farbe (0–127)<input id="fColor" type="number" min="0" max="127" value="0"></label>
-        <label>Farbe beim Drücken<input id="fPushColor" type="number" min="0" max="127" value="0"></label>
-      </div>
-      <div class="row">
-        <button id="ledBtn" class="btn small">LED testen</button>
-        <span class="mut small">Launchpad-Palette: 0 = aus; gilt für alle Kacheln der Auswahl (Shift-Klick = Gruppe)</span>
-      </div>
-    </div>
-    <div id="bindInfo" class="mut small"></div>
-
-    <div class="panel-head" style="margin-top:14px"><span class="k">Verlauf</span><button id="clearLog" class="btn ghost small">leeren</button></div>
-    <div id="log" class="log"></div>
-    <p class="mut small">Platzhalter in URL/Body: <code>{key}</code> <code>{device}</code> <code>{time}</code> <code>{count}</code></p>
-    <p id="cfgPath" class="mut small"></p>
-  </aside>
+  <div id="banner"></div>
+  <section id="page-pads" role="tabpanel"></section>
+  <section id="page-signals" role="tabpanel"></section>
+  <section id="page-settings" role="tabpanel"></section>
+  <section id="page-help" role="tabpanel"></section>
 </main>
+<div id="toasts" role="status" aria-live="polite"></div>
+<script src="../src/core/de.js"></script>
+<script src="../src/core/i18n.js"></script>
+<script src="dom.js"></script>
+<script src="picture.js"></script>
+<script src="midi.js"></script>
+<script src="dialogs.js"></script>
+<script src="editor.js"></script>
+<script src="pads.js"></script>
+<script src="pages.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

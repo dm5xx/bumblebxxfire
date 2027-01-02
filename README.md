@@ -1,109 +1,92 @@
-# BumbleBXXFire
+<p align="center"><img src="ui/logo.svg" alt="BumbleBXXFire, Fire as Hell" width="420"></p>
 
-Macro-Keypads (USB HID) als Startleiste: das Keypad wird visualisiert, jede Taste bekommt ein
-**URL-Kommando**. Electron-App im Look der caesar-Suite (`docs/suite/index.html`).
+**One press, one command.** BumbleBXXFire turns any keypad, knob or MIDI pad into buttons for your station: switch an
+antenna, lock the box, start a chain in SSA², open the DX cluster. Windows, German and English. [Deutsche Fassung](README.de.md)
 
-```
-npm install      # holt Electron
-npm start        # App starten
-npm test         # Host-Tests (Layouts, URL-Aktionen) – ohne Electron
-```
+![Twelve keys with names and colours, below them the last commands](docs/media/en/use.png)
 
-## Bedienung
+## What you can do with it
 
-1. Keypad anstecken → **Verbinden** (WebHID; Electron erlaubt HID und wählt das Gerät).
-2. Kachel anklicken → **Taste anlernen** → die physische Taste am Keypad drücken. Die App merkt sich
-   den HID-Code (Tastatur-Usage oder Vendor-Report) für diese Kachel.
-3. URL eintragen, Modus wählen, **Speichern** (macht der Test-Button mit).
+- **Change the antenna without looking for a window.** Key 1 is the beam, key 2 the dipole. It works while your logger is in front and the window of BumbleBXXFire is closed.
+- **One pad for everyday use and contest.** A profile holds all commands. One key changes the whole pad.
+- **Dangerous things need two presses.** "PA on" only fires when you press again within 3 seconds.
+- **A key that does not work tells you.** Red in the window, and a message of Windows while another program is in front.
+- **Turn instead of press.** Each knob has three commands: left, press, right.
 
-| Modus | Wirkung |
+> ### ⚠ Important: set up the pad first
+>
+> **The pad decides what its keys send. BumbleBXXFire only listens to that.** So most keypads have to be set up once before you teach them:
+>
+> 1. **In the program of the pad's maker:** give every key something different, best **F13 to F24**. No F13 there, or more than 12 keys? Take Ctrl+Shift+Alt with a letter.
+> 2. **In BumbleBXXFire:** teach the keys. It remembers what each one sends, and from which pad. The same key on your normal keyboard fires nothing.
+>
+> For Windows a keypad is a keyboard. If a key sends "A", your command runs, **and** the "A" lands in the program in front, for example your
+> logger. BumbleBXXFire cannot prevent that, but it warns you while you teach the keys. Did you change the pad later? Teach its keys again.
+> MIDI pads like the Novation Launchpad need none of this, a Stream Dock only when nothing arrives.
+
+## In three steps
+
+| 1. Press a key | 2. Choose the picture | 3. Press the keys |
+|---|---|---|
+| ![](docs/media/en/press.png) | ![](docs/media/en/picture.png) | ![](docs/media/en/learn.png) |
+| The program sees which pad it is. | Take the one that looks like yours. None fits? Build your own. | One key after the other lights up. Press the same one on the pad. |
+
+Then click a key and choose what it should do:
+
+![Cards: switch an antenna, press a button in SSA², open a web page, change the profile, call an address](docs/media/en/what.png)
+
+**Download, short films, and an AI that fills your keys for you:** [dm5xx.hamradioland.de/start](https://dm5xx.hamradioland.de/start/#bumblebxxfire)
+
+## Which pads
+
+BumbleBXXFire does not need to know a pad. It remembers what each key sends. These have a picture of their own:
+
+| Pad | Set up the pad itself |
 |---|---|
-| HTTP-Aufruf (still) | `GET`/`POST` auf die URL, 5 s Timeout, Antwort wird verworfen (z. B. `http://127.0.0.1:3000/api/…`, OBS, SSA2, Node-RED) |
-| Im Browser öffnen | URL im Standardbrowser |
+| 3 keys + 1 knob, 16 keys + 3 knobs ("MINI KEYBOARD") | [SikaiCase: program and manuals](https://sikaicase.com/blogs/support/setting-for-software), by USB cable. Three layers: stay on the one you taught. |
+| 8 keys + 3.5" display ([EezBotFun](https://github.com/eezbotfun/8-key-macropad)) | [Program of the maker](https://www.eezbotfun.com/en/config-app): switch on "HID mode" for each key |
+| Mirabox Stream Dock N3, Ajazz AKP03 and relatives | [Program of the maker](https://mirabox.net/pages/download) |
+| SayoDevice O3C | [sayodevice.com](https://sayodevice.com): settings and firmware |
+| Novation Launchpad Mini MK1, MK2, MK3 | Nothing to do. Keys are known, lights show your colours (all colours on the MK3; red, orange, yellow and green on MK1 and MK2). |
+| 12, 16 or 24 keys, any other keypad, MIDI pad or controller | Program of the seller, if the keys have to send something else |
 
-Platzhalter in URL und POST-Body: `{key}` (Kachel-Nummer), `{device}` (Layout-ID), `{time}` (ISO),
-`{count}` (wie oft diese Kachel in dieser Sitzung gedrückt wurde).
+The displays of pads with a screen are not written to. Their keys work like all others.
 
-Konfiguration: `config.json` im Electron-`userData`-Ordner (Pfad steht unten rechts in der App).
+## Good to know
 
-## Key-Profile (schnell wechseln)
+- **Use / Set up:** under "Use" every press fires. Under "Set up" a press only chooses the key.
+- **One press is one call.** It is never repeated by itself, so nothing switches twice. No answer after 5 seconds: the key turns red and the reason is under "Last commands".
+- **Lock the keys:** one click silences the whole pad, for example while you clean it.
+- **Closing the window keeps the keys working** (icon beside the clock). You can switch that off in the settings.
+- **Undo** takes back every change. Everything can be saved to one file and loaded again. The file contains the addresses as you typed them, also logins.
+- Only the pads in your list are read. Nothing that is typed is stored.
 
-Oben in der Leiste steht das **Profil-Auswahlfeld**: ein Klick wechselt sofort zwischen kompletten
-Belegungen (Bindings, Labels, URLs, LED-/Push-Farben je Gerät) – die Launchpad-LEDs werden beim
-Wechsel neu gesetzt.
+### Addresses
 
-| Knopf | Wirkung |
-|---|---|
-| `+ neu` | neues Profil als **Kopie** des aktuellen (Name per Dialog) |
-| `✎` | Profil umbenennen |
-| `🗑` | Profil löschen (das letzte bleibt) |
-| `⇩ Datei` | Profil als JSON exportieren (`bumblebxxfire-<name>.json`) |
-| `⇧ Datei` | Profil aus JSON importieren (Name wird bei Kollision zu `<name>-2`) |
+`http://` and `https://`, GET or POST, called quietly or opened in the browser. A login can be part of the address
+(`http://user:password@...`). Placeholders in address and text:
 
-Alle Profile liegen in einer `config.json` (Electron-`userData`); ein altes v1-Format
-(`{devices: …}`) wird beim Start automatisch zum Profil „Standard" migriert.
+`{key}` `{label}` `{device}` `{profile}` `{time}` `{count}`, and for MIDI controllers `{value}` (0 to 127) and `{percent}`.
 
-## Listener (Mitschnitt)
+Ready-made for [caesar](https://www.remoteswitch.de) boxes and SSA²: you only choose output or button, the address is made for you.
 
-Unten links läuft ein Mitschnitt: **jeder** HID-Report des verbundenen Pads (alle Kollektionen) und
-jede MIDI-Nachricht erscheint als Zeile mit Uhrzeit, dekodiertem Code und Rohbytes. Der Knopf rechts
-in der Zeile (`→ Kachel n`) bindet genau diesen Code an die gerade gewählte Kachel – der schnellste
-Weg, ein unbekanntes Pad einzurichten: verbinden, Taste drücken, Zeile zuordnen. „Loslassen/leer
-ausblenden" filtert die Release-Reports weg.
+## Install
 
-Chromium blendet Tastatur-Collections aus WebHID normalerweise aus; die App setzt dafür
-`disable-hid-blocklist` (siehe `src/main.js`) – sonst bliebe der Mitschnitt bei Keypads stumm.
+Windows 10 or 11, 64 bit. [`BumbleBXXFire-Setup-<version>.exe`](https://dm5xx.hamradioland.de/start/#bumblebxxfire) installs for your user, without administrator rights. The
+program is not signed, so Windows asks once: "More info", "Run anyway".
 
-## Novation Launchpad Mini (MK1–MK3, MIDI)
+Settings of version 0.1 are taken over. Commands stay; keypads have to be taught once more, because keys are read in another way now.
 
-Ein Launchpad ist **MIDI**, nicht HID: `MIDI verbinden` (WebMIDI, `navigator.requestMIDIAccess`)
-öffnet Ein- und Ausgang, das 8×8-Raster + die 8 oberen Tasten werden als 72 Kacheln gezeigt.
-
-- Taste = **Note-On** (Velocity > 0); der Code ist `m<kanal>:<note>` (CC-Tasten: `c<kanal>:<cc>`).
-  Welche Note zu welcher Kachel gehört, wird wie bei den HID-Pads **gelernt** (MK1- und MK3-Belegung
-  unterscheiden sich).
-- **LEDs**: Note-On an das Gerät mit Velocity 0–127 (Launchpad-Farbpalette, 0 = aus);
-  `LED-Farbe` und `Farbe beim Drücken` stehen im Editor, gelten für die ganze Auswahl
-  (**Shift-Klick** = Gruppe) und werden beim Drücken/Klicken sofort gezeigt.
-- Der MK3 braucht den *Programmer Mode* für freie Farben (der SysEx-Aufbau steht in `src/midi.js`
-  als `mk3Rgb`, ist aber auf keiner Hardware geprüft).
-
-## Warum „anlernen" statt fester Tastencodes
-
-Alle gekauften Pads melden sich als **USB-HID**:
-
-- Tastatur-Collection (Usage Page `0x01`, Usage `0x06`): Report = `[Modifier, 0, Usage…6]` – jedes
-  Pad sendet pro Taste irgendeinen Usage-Code (werkseitig z. B. `F13`… oder `Strg+Alt+…`).
-- Vendor-Collection (Usage Page `0xFF00`, `0xFF60` QMK/VIA, SayoDevice `0xFF00`/`0xFF11`/`0xFF12`):
-  eigene Reports, z. B. SayoDevice 64-Byte-Pakete mit Report-ID `0x02`.
-- Stream Dock (Mirabox N3) und die LCD-Pads: HID/WebUSB, Bild- und Tastenprotokoll herstellerspezifisch.
-
-Deshalb ordnet die App **gelernte Codes** den Kacheln zu – das funktioniert bei jedem Pad, unabhängig
-von Firmware und Werkseinstellung. Die Layouts in `src/layouts.js` beschreiben die neun Geräte
-(12/16/24 Tasten, 3 Tasten + Knopf, 16 + 3 Knöpfe, 8 + 3,5″-LCD, Mirabox N3, SayoDevice O3C, 2,4G/BT-Tastatur)
-und werden über VID/PID bzw. Produktname gewählt.
-
-## Dateien
+## For developers
 
 ```
-src/main.js       Electron-Hauptprozess: Fenster, WebHID-Berechtigung/Gerätewahl, Konfig-Datei, Aktionen
-src/preload.js    contextBridge (bxxf.layout, loadConfig, saveConfig, runAction, …)
-src/layouts.js    Geräte-Vorlagen (Raster, Knöpfe, LCD) + pick() nach VID/PID/Name
-src/actions.js    URL-Kommando ausführen (http still / Browser), Platzhalter, URL-Prüfung
-ui/index.html     Aufbau: Topbar, Pad-Raster, Kachel-Editor, Verlauf
-ui/app.css        caesar-Palette (--bg #0f1012, --lime #32cd32, --orange #ffb347, --gold #d4af37)
-ui/app.js         WebHID (navigator.hid), Report→Code, Anlernen, Bindung, Kacheln, Editor
-test/             node test/layouts.test.js
+npm install
+npm start
+npm test         # unit tests with coverage gate, the real program with played-in pads, code index
+npm run media    # pictures and films in German and English
+npm run dist     # installer in dist/
 ```
 
-## Offene Punkte
+Structure and decisions: [architecture](.claude/context/architecture.md). Commands and pitfalls: [workflows](.claude/context/workflows.md).
 
-- **Bildschirm-Tasten** der LCD-Pads/des Stream Dock: Die App zeigt sie nur als Kacheln. Bilder auf
-  die Gerätedisplays zu schicken braucht das jeweilige Protokoll (SayoDevice: Kommandos `0x20 Image`,
-  `0x25 Display`; Mirabox: noch nicht dokumentiert) – dafür die Vendor-Reports in `codeFromReport`
-  erweitern.
-- **Modifier**: Bei Tastatur-Reports wird `mod:usage` gelernt; sendet ein Pad dieselbe Taste ohne
-  Modifier, ist das ein anderer Code (dann neu anlernen).
-- WebHID ist **exklusiv**: Andere Programme (Herstellersoftware) dürfen das Gerät nicht offen haben.
-- Windows: Das Pad tippt zusätzlich in die aktive Anwendung (es ist eine Tastatur) – Tasten also
-  entweder werkseitig auf freie Codes (`F13`–`F24`) legen oder die Herstellersoftware nutzen.
+A project of DM5XX. MIT.
