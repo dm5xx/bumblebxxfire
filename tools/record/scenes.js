@@ -119,7 +119,7 @@ const films = {
     steps: [
       ['Hier lernst du: Nichts schaltet aus Versehen.', 'You will learn: nothing switches by accident.'],
       ['"PA an" ist gefährlich. Der erste Druck macht die Taste nur scharf.', '"PA on" is dangerous. The first press only arms the key.', async (s) => { await s.real(code(4), f(4), PRESS); await s.ring(s.tile('k4')); }],
-      ['Erst der zweite Druck feuert. Tust du nichts, ist nach 3 Sekunden Ruhe.', 'Only the second press fires. Do nothing, and it calms down after 3 seconds.', async (s) => { await s.ring(); await sleep(2600); await s.real(code(4), f(4), PRESS); await sleep(500); await s.real(code(4), f(4), PRESS); }],
+      ['Erst der zweite Druck feuert. Tust du nichts, ist nach 3 Sekunden Ruhe.', 'Only the second press fires. Do nothing, and it calms down after 3 seconds.', async (s) => { await s.ring(); await sleep(2600); await s.real(code(4), f(4), PRESS); await sleep(900); await s.real(code(4), f(4), PRESS); }],
       ['Willst du das Pad putzen? "Tasten sperren" schaltet alle Tasten stumm.', 'Want to clean the pad? "Lock the keys" silences all keys.', async (s) => { await s.click(s.q('#lock')); await sleep(400); for (let i = 0; i < 4; i++) await s.a.press(code(i), f(i)); }],
       ['Gesperrt: Es kam kein einziger Befehl heraus.', 'Locked: not a single command went out.', (s) => s.ring(s.q('#history'))],
       ['Noch ein Klick, und das Pad arbeitet wieder.', 'One more click, and the pad works again.', async (s) => { await s.ring(); await s.click(s.q('#lock')); await s.real(code(1), f(1), PRESS); }],

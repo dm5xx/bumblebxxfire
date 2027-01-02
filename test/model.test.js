@@ -181,3 +181,24 @@ test('profile files: to another computer and back, old format, name made unique,
   refuses(() => model.exportProfile(c, 'x'), /no profile/);
   assert.equal(JSON.stringify(other), before);
 });
+test('the other Launchpad picture brings its own keys, the commands stay', () => {
+  const c = model.empty();
+  const id = model.addDevice(c, { kind: 'midi', port: 'Launchpad', name: 'Launchpad' }, { layoutId: 'launchpad-mk1' });
+  model.setKey(c, id, 'k0', { url: 'http://x' });
+  model.updateDevice(c, id, { layoutId: 'launchpad-mk3' });
+  const d = model.device(c, id);
+  assert.deepEqual([model.codeOf(d, 'k0'), model.codeOf(d, 't0'), Object.keys(d.bindings).length, model.keyOf(c, id, 'k0').url], ['m0:81', 'c0:91', 80, 'http://x']);
+  for (const layoutId of ['launchpad-mk1', 'custom', 'launchpad-mk3']) model.updateDevice(c, id, { layoutId });
+  assert.equal(model.codeOf(d, 'k0'), 'm0:81', 'also with another picture in between');
+  model.bind(c, id, 'k0', 'm0:5');
+  model.updateDevice(c, id, { layoutId: 'launchpad-mk3', name: 'New' });
+  assert.equal(model.codeOf(d, 'k0'), 'm0:5', 'the same picture keeps what was learned');
+});
+test('a profile file without its version is refused, a made up socket is forgotten', () => {
+  const c = fresh();
+  const file = model.exportProfile(c, 'Standard');
+  delete file.schemaVersion;
+  refuses(() => model.importProfile(c, file), /not a profile/);
+  c.devices[0].container = 'built-in:1:2';
+  assert.equal(model.load(c).devices[0].container, '');
+});

@@ -26,7 +26,9 @@ async function open({ language = 'en', data = fs.mkdtempSync(path.join(os.tmpdir
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await app.evaluate(({ BrowserWindow }, [w, h]) => BrowserWindow.getAllWindows()[0].setContentSize(w, h), size);
+  // Out of the way of the person at this computer: a real mouse over the window, or a window that is minimized, would change the
+  // test. Invisible, not moved off the screen: there Windows changes its size.
+  await app.evaluate(({ BrowserWindow }, [w, h]) => { const x = BrowserWindow.getAllWindows()[0]; x.setContentSize(w, h); x.setIgnoreMouseEvents(true); x.setOpacity(0); x.setSkipTaskbar(true); x.blur(); }, size);
   await page.locator('nav button').first().waitFor();
   await app.evaluate((_, l) => global.bxxfTest.hub.change('setSettings', [{ language: l }]), language);
   await page.evaluate(() => BX.language());

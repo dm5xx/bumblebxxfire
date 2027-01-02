@@ -28,7 +28,7 @@ function parseUrl(text) {
 
 /** A URL for the screen and the log: without login and without the values of secret parameters. */
 function maskUrl(text) {
-  return String(text || '').replace(/^(https?:\/\/)[^/?#@]*@/i, '$1***@').replace(/([?&](?:[\w-]*(?:token|password|passwd|pwd|secret|key|auth)[\w-]*)=)[^&#]+/gi, '$1***');
+  return String(text || '').replace(/^(https?:\/\/)[^/?#]*@/i, '$1***@').replace(/([?&](?:[\w-]*(?:token|password|passwd|pwd|secret|key|auth)[\w-]*)=)[^&#]+/gi, '$1***');
 }
 
 const jsonText = (v) => JSON.stringify(v).slice(1, -1);

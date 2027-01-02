@@ -47,10 +47,10 @@ function drawTray() {
 }
 
 /** A message of Windows for what nobody can see in our window. */
-function remind(title, body) {
+function remind(title, body, quiet = 5000) {
   if (!hub.config.settings.notify || !Notification.isSupported()) return;
   const text = `${title} ${body}`;
-  if (noted.text === text && Date.now() - noted.at < 5000) return; // a knob that fails at every step
+  if (noted.text === text && Date.now() - noted.at < quiet) return; // a knob that fails at every step
   noted = { text, at: Date.now() };
   if (note) note.close();
   note = new Notification({ title, body, icon: ICON, silent: true });
@@ -62,6 +62,8 @@ const watched = () => Boolean(win) && !win.isDestroyed() && win.isFocused();
 function publish(channel, data) {
   if (channel === 'snapshot') drawTray();
   if (channel === 'state' && data.state === 'failed' && !watched()) remind(data.label || t('A key did not work'), t(data.error, data.values));
+  if (channel === 'state' && data.state === 'paused' && !watched()) remind(data.label || t('Nothing was fired'), t('The keys are locked.'));
+  if (channel === 'state' && data.state === 'armed' && !watched()) remind(data.label || t('Nothing was fired'), t('Press again to fire.'), 2000); // it may be armed again after 3 s
   if (channel === 'pick' && !watched()) remind(t('Nothing was fired'), t('BumbleBXXFire is still on "Set up".'));
   send(channel, data);
 }

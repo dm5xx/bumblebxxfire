@@ -12,10 +12,10 @@ const { Session } = require('./session');
 
 // what the page may change, and whether "undo" takes it back
 const CHANGES = {
-  addDevice: true, updateDevice: true, removeDevice: true, unbind: true, setKey: true, swapKeys: true, setColor: true,
+  addDevice: true, updateDevice: true, removeDevice: true, unbind: true, setKey: true, patchKey: true, swapKeys: true, setColor: true,
   addProfile: true, renameProfile: true, removeProfile: true, switchProfile: false, setSettings: false,
 };
-const LED_CHANGES = ['setKey', 'swapKeys', 'setColor', 'switchProfile', 'unbind', 'addProfile', 'removeProfile', 'updateDevice'];
+const LED_CHANGES = ['setKey', 'patchKey', 'swapKeys', 'setColor', 'switchProfile', 'unbind', 'addProfile', 'removeProfile', 'updateDevice'];
 
 class Hub {
   /**
@@ -79,7 +79,7 @@ class Hub {
       if (!found || taken.has(found.id)) continue;
       claim(d, found);
       // its own socket is remembered only once: a pad that stands in for it must not keep the place
-      if (d.kind === 'hid' && !found.container) moved.push([found.id, d.container]);
+      if (d.kind === 'hid' && !found.container && d.container) moved.push([found.id, d.container]);
     }
     this.idOf = now;
     for (const [id, container] of moved) {
@@ -99,8 +99,9 @@ class Hub {
   hidInput({ key, event }) { const id = this.idOf.get(key); if (id) this.known(id, key, event); }
   /** While a new pad is being looked for, a known one fires nothing: the user only tries out keys. */
   known(id, key, event) {
-    if (!this.discovering || this.engine.learning) this.engine.input(id, event);
-    else if (event.phase === 'down' || event.value) this.io.publish('found', { key, id });
+    if (!this.discovering || this.engine.learning) { this.engine.input(id, event); return; }
+    if (event.phase === 'value') this.engine.rises(id, event); // a button that is let go now must work at the next press
+    if (event.phase === 'down' || event.value) this.io.publish('found', { key, id });
   }
   found({ key }) { if (this.discovering && !this.idOf.has(key)) this.io.publish('found', { key }); }
   midiInput(port, bytes) {
@@ -118,7 +119,7 @@ class Hub {
     const l = this.engine.learning;
     if (l && l.id === id) return true;
     const dev = model.device(this.config, id);
-    return events.some((e) => dev.bindings[e.code]);
+    return events.some((e) => model.bindingOf(dev, e.code));
   }
 
   // ---- changes ----
@@ -152,7 +153,8 @@ class Hub {
     const found = this.present.find((d) => d.key === key);
     const dev = model.device(this.config, id);
     if (!found || !dev || dev.kind !== 'hid' || found.vid !== dev.vid || found.pid !== dev.pid) throw new model.ModelError('The pad was unplugged');
-    this.session.change('updateDevice', [id, { container: found.container }], false);
+    if (found.container) this.session.change('updateDevice', [id, { container: found.container }], false);
+    this.idOf.set(key, id);
     this.assign();
   }
   changed(name) {
@@ -174,7 +176,7 @@ class Hub {
   exportProfile(name) { return model.exportProfile(this.config, name); }
   importProfile(doc) { const name = this.session.change('importProfile', [doc]); this.replaced(); return name; }
   /** Takes over a whole configuration (backup). */
-  restore(doc) { this.session.replace({ ...model.load(doc), settings: this.config.settings }); this.replaced(); }
+  restore(doc) { model.checkBackup(doc); this.session.replace({ ...model.load(doc), settings: this.config.settings }); this.replaced(); }
 
   setMode(mode) { this.engine.setMode(mode); this.publish(); }
   setPaused(on) { this.engine.setPaused(on); this.publish(); }
@@ -203,7 +205,7 @@ class Hub {
 }
 
 /** Learned keys that the program in front gets as well: {tile, text}. */
-const loudKeys = (d) => Object.entries(d.bindings).filter(([code]) => reachesOthers(code)).map(([, b]) => ({ tile: b.tile, text: b.text }));
+const loudKeys = (d) => Object.entries(d.bindings).filter(([code]) => reachesOthers(code) && model.bindingOf(d, code)).map(([, b]) => ({ tile: b.tile, text: b.text }));
 const plain = ({ id, name, cols, rows, tiles, lcd, midi, leds, setup, hint }) => ({ id, name, cols, rows, tiles, lcd: lcd || null, midi: Boolean(midi), leds: Boolean(leds), setup: setup || null, hint: hint || null });
 
 module.exports = { Hub };

@@ -9,7 +9,7 @@ antenna, lock the box, start a chain in SSA², open the DX cluster. Windows, Ger
 
 - **Change the antenna without looking for a window.** Key 1 is the beam, key 2 the dipole. It works while your logger is in front and the window of BumbleBXXFire is closed.
 - **One pad for everyday use and contest.** A profile holds all commands. One key changes the whole pad.
-- **Dangerous things need two presses.** "PA on" only fires when you press again within 3 seconds.
+- **Dangerous things need two presses.** "PA on" only fires when you wait a moment and press again within 3 seconds. A double click does nothing.
 - **A key that does not work tells you.** Red in the window, and a message of Windows while another program is in front.
 - **Turn instead of press.** Each knob has three commands: left, press, right.
 

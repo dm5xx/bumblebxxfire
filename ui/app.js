@@ -17,7 +17,7 @@
     draw(BX.$('nav'), PAGES.map(([id, name]) => { const b = h('button', { type: 'button', role: 'tab', 'data-f': `tab ${id}`, 'aria-selected': String(S.page === id), onclick: () => go(id) }, t(name)); b.classList.toggle('on', S.page === id); return b; }));
     const s = S.snap;
     const on = s.devices.filter((d) => d.online).length;
-    const lock = h('button.x.lock', { id: 'lock', type: 'button', 'aria-pressed': String(s.paused), title: t('Locks all keys at once. Nothing fires.'), onclick: () => call('pause', !s.paused) }, s.paused ? `🔒 ${t('Keys are locked')}` : `🔓 ${t('Lock the keys')}`);
+    const lock = h('button.x.lock', { id: 'lock', type: 'button', 'aria-pressed': String(s.paused), title: t('Locks all keys at once. Nothing fires.'), onclick: () => call('pause', !s.paused) }, s.paused ? `🔒 ${t('Locked: click to unlock')}` : `🔓 ${t('Lock the keys')}`);
     lock.classList.toggle('locked', s.paused);
     const pads = h('span.b', null, t('{on} of {all} pads', { on, all: s.devices.length }));
     pads.classList.add(on && on === s.devices.length ? 'ok' : on ? 'warn' : 'off');
@@ -31,7 +31,25 @@
 
   BX.setMode = async (mode) => { await call('mode', mode); };
   BX.language = async () => { S.language = await call('language'); document.documentElement.lang = S.language; S.status.clear(); everything(); };
-  function everything() { top(); banner(); renderPage(); if (S.redraw) S.redraw(); }
+  // A new drawing between mouse down and up would take the button away and the click with it: it waits for the end of the click.
+  let down = false, late = false, from = [0, 0];
+  function everything() {
+    if (down) { late = true; return; }
+    top(); banner(); renderPage(); if (S.redraw) S.redraw();
+  }
+  const released = () => { if (down) setTimeout(() => { down = false; if (late) { late = false; everything(); } }); };
+  addEventListener('pointerdown', (e) => { down = true; from = [e.clientX, e.clientY]; }, true);
+  addEventListener('pointermove', (e) => { // the "up" went to the list of a select; a move on the spot comes from the browser itself
+    if (down && !e.buttons && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 3) released();
+  }, true);
+  for (const name of ['pointerup', 'pointercancel', 'dragend', 'blur']) addEventListener(name, (e) => { if (name !== 'blur' || e.target === window) released(); }, true);
+
+  /** What happened to a key says nothing about the command it has now. */
+  function forget(before, now) {
+    if (!before) return;
+    const does = (s, id, tile) => { const k = (s.keys[id] || {})[tile] || {}; return JSON.stringify([s.activeProfile, k.mode, k.url, k.method, k.body, k.profile]); };
+    for (const [k, { id, tile }] of S.status) if (does(before, id, tile) !== does(now, id, tile)) S.status.delete(k);
+  }
 
   let audio = null;
   /** High = worked, low = did not. */
@@ -46,15 +64,23 @@
     o.stop(now + 0.4);
   }
 
+  let said = { text: '', at: 0 };
+  /** A knob that fails at every step says so once. */
+  function complain(text) {
+    if (said.text === text && Date.now() - said.at < 9000) return;
+    said = { text, at: Date.now() };
+    BX.toast(text, { bad: true });
+  }
+
   const LOG = { ok: 'done', failed: '', empty: 'has no command yet', paused: 'locked', busy: 'still busy, press ignored', armed: 'waits for the second press' };
   const handlers = {
-    snapshot(s) { S.snap = s; BX.midi.want(s.midi, s.midiAll ? null : s.devices.filter((d) => d.kind === 'midi').map((d) => d.port)); everything(); },
+    snapshot(s) { forget(S.snap, s); S.snap = s; BX.midi.want(s.midi, s.midiAll ? null : s.devices.filter((d) => d.kind === 'midi').map((d) => d.port)); everything(); },
     state(e) {
       if (e.state in LOG) {
         S.log.unshift({ at: Date.now(), name: BX.device(e.id) ? BX.nameOf(e.id, e.tile) : '', text: e.state === 'failed' ? e.error : LOG[e.state], values: e.values, bad: !['ok', 'armed'].includes(e.state), url: e.url || (e.profile ? `⇄ ${e.profile}` : ''), ms: e.ms });
         S.log.length = Math.min(S.log.length, 200);
         if (S.page === 'pads') BX.pads.history();
-        else if (e.state === 'failed') BX.toast(`${BX.nameOf(e.id, e.tile)}: ${t(e.error, e.values)}`, { bad: true });
+        if (e.state === 'failed') complain(`${e.label || BX.nameOf(e.id, e.tile)}: ${t(e.error, e.values)}`);
       }
       if (S.snap.settings.sound && (e.state === 'ok' || e.state === 'failed')) beep(e.state === 'ok');
       BX.pads.state(e);

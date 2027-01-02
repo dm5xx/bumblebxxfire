@@ -109,3 +109,16 @@ test('stored codes: names and check', () => {
   assert.equal(codeText('hff00:02 11'), 'HID 02 11');
   for (const bad of ['', 'x', 'k0', 'm0:1111', '__proto__', null, `hff00:${'00 '.repeat(20)}00`]) assert.equal(validCode(bad), false);
 });
+test('HID reports with releases: a key that is still held is no new press', () => {
+  const vendor = new HidDecoder(0xff00);
+  const push = (...b) => brief(vendor.push(Buffer.from(b))).filter((x) => x.endsWith('down'));
+  push(0, 1); push(0, 0); // from here on the pad is known to send releases
+  assert.deepEqual([push(0, 1), push(0, 3), push(0, 1), push(0, 1)], [['hff00:00 01 down'], ['hff00:00 03 down'], [], []]);
+  push(0, 0);
+  assert.equal(push(0, 1).length, 1);
+  const media = new HidDecoder(0x0c);
+  assert.equal(media.push(Buffer.from([1, 0xe9, 0])).length, 1);
+  assert.deepEqual(media.push(Buffer.from([1, 0xe9, 0])), []);
+  const silent = new HidDecoder(0xff00);
+  for (let i = 0; i < 2; i++) assert.equal(brief(silent.push(Buffer.from([0, 5]))).length, 1, 'a pad that never sends a release');
+});

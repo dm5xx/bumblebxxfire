@@ -151,7 +151,7 @@ dialog .end{margin-top:18px;justify-content:flex-end}
 .toast.err{border-left-color:var(--red)}
 .toast button{margin-left:auto}
 @keyframes tin{from{transform:translateY(10px);opacity:0}}
-@media (max-width:1020px){.work.edit{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:none}.steps{grid-template-columns:1fr}}
+@media (max-width:1020px){.work.edit{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:none;scroll-margin-top:calc(var(--head,64px) + 72px)}.steps{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition:none!important}}
 
 /* pictures of pads, and the assistant that a child can use: one question per step, answers are pictures */

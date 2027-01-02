@@ -324,3 +324,90 @@ test('a MIDI pad that was gone for a moment, or got another layout, is prepared 
   r.hub.change('updateDevice', [r.id, { layoutId: 'launchpad-mk1' }]); r.hub.change('updateDevice', [r.id, { layoutId: 'launchpad-mk3' }]);
   assert.equal(opened(), before + 2);
 });
+const raw = (r, phase, code = 'k0:64') => r.hub.hidInput({ key: 'a', event: { code, phase, text: code } });
+test('a worn switch that closes again while it is let go is one press, also on a dangerous key', () => {
+  const r = rig();
+  r.key('k0', { url: 'http://x' }, 'k0:64'); r.key('k1', { url: 'http://y', confirm: true }, 'k0:65'); r.key('n0r', { url: 'http://z' }, 'k0:66');
+  for (const code of ['k0:64', 'k0:65']) {
+    raw(r, 'down', code); r.now += 700; raw(r, 'up', code); r.now += 5; raw(r, 'down', code); r.now += 2; raw(r, 'up', code);
+  }
+  assert.deepEqual(r.calls.map((c) => c.key.url), ['http://x']);
+  r.now += 40; raw(r, 'down', 'k0:64');
+  assert.equal(r.calls.length, 2, 'a real press soon after still counts');
+  r.calls[0].done();
+  for (let i = 0; i < 3; i++) { r.press('k0:66'); r.now += 5; }
+  assert.equal(r.calls.length, 5, 'a knob may turn fast');
+});
+test('dangerous key: a double click or a knob that goes on turning does not confirm', () => {
+  const r = rig();
+  r.key('k0', { url: 'http://x', confirm: true }, 'k0:64'); r.key('n0r', { url: 'http://z', confirm: true }, 'k0:66');
+  r.press('k0:64'); r.now += 150; r.press('k0:64'); r.now += 500; r.press('k0:64');
+  for (let i = 0; i < 40; i++) { r.press('k0:66'); r.now += 50; }
+  assert.equal(r.calls.length, 0, 'every press that came too early starts the pause again');
+  r.now += 600; r.press('k0:66');
+  assert.equal(r.calls.length, 1);
+});
+test('dangerous key with a guard time of its own: a refused press starts the pause again, too', () => {
+  for (const [guard, ...gaps] of [[1000, 900, 150], [2000, 1900, 150]]) {
+    const r = rig();
+    r.key('k0', { url: 'http://x', confirm: true, guard }, 'k0:64');
+    r.press('k0:64');
+    for (const gap of gaps) { r.now += gap; r.press('k0:64'); }
+    assert.equal(r.calls.length, 0, `guard ${guard}`);
+  }
+});
+test('keys that the chosen picture does not have fire nothing and are not kept from the page', () => {
+  const r = rig({ layoutId: 'keys-12' });
+  r.key('k11', { url: 'http://x' }, 'k0:1e');
+  r.hub.change('updateDevice', [r.id, { layoutId: 'keys-3-knob' }]);
+  r.press('k0:1e');
+  assert.equal(r.calls.length, 0);
+  assert.equal(r.last('input').tile, null);
+  assert.equal(r.hub.swallows('a', [{ code: 'k0:1e' }]), false);
+  assert.deepEqual(r.last('snapshot').devices[0].loud, []);
+  r.hub.change('updateDevice', [r.id, { layoutId: 'keys-12' }]); r.now += 500; r.press('k0:1e');
+  assert.equal(r.calls.length, 1, 'the old picture brings the key back');
+});
+test('only a real backup replaces everything', () => {
+  const r = rig();
+  r.key('k0', { url: 'http://1' });
+  const before = JSON.stringify(r.hub.config);
+  assert.throws(() => r.hub.restore(r.hub.exportProfile('Standard')), /only one profile/);
+  for (const bad of [{}, { name: 'package', version: '1.0.0' }, { schemaVersion: 3 }, { version: 3, profiles: {} }, { version: '4', name: 'x' }, { version: 3.5 }, { version: 2, profiles: {} }]) assert.throws(() => r.hub.restore(bad), /not a backup/, JSON.stringify(bad));
+  assert.equal(JSON.stringify(r.hub.config), before);
+  r.hub.restore({ version: 2, activeProfile: 'K', profiles: { K: { devices: {} } } });
+  assert.deepEqual(r.hub.config.profiles.map((p) => p.name), ['K']);
+  r.hub.restore({ version: 1, devices: {} });
+});
+test('a pad without a known socket is used, and the socket is learned when Windows tells it', () => {
+  const r = rig({ pad: { ...PAD, key: 'built-in:1:2', container: '' } });
+  assert.equal(r.hub.config.devices[0].container, '');
+  r.hub.hidDevices([{ ...PAD, key: 'real', container: 'real' }]);
+  assert.deepEqual([r.heard, r.hub.config.devices[0].container], [['real'], 'real']);
+  r.hub.hidDevices([{ ...PAD, key: 'built-in:1:2', container: '' }]);
+  r.hub.replug('built-in:1:2', ID);
+  assert.deepEqual([r.heard, r.hub.config.devices[0].container], [['built-in:1:2'], 'real'], 'an unknown socket does not wipe out the known one');
+});
+test('replug works for one of two pads although Windows does not tell the socket', () => {
+  const r = rig();
+  r.hub.hidDevices([PAD, { ...PAD, key: 'b', container: 'b' }]);
+  r.hub.change('addDevice', ['b', {}]);
+  r.hub.hidDevices([{ ...PAD, key: 'built-in:1:2', container: '' }]);
+  assert.deepEqual(r.heard, []);
+  r.hub.replug('built-in:1:2', `${ID}#2`);
+  assert.equal(r.hub.idOf.get('built-in:1:2'), `${ID}#2`);
+});
+test('a button of a controller that is let go while a pad is looked for works at the next press', () => {
+  const r = rig({ pad: { key: 'port:X', kind: 'midi', name: 'X' } });
+  r.key('k0', { url: 'http://x' }, 'c0:7');
+  const cc = (v) => r.hub.midiInput('X', [0xb0, 7, v]);
+  cc(127); r.hub.discover(true); cc(0); r.hub.discover(false); r.now += 500; cc(127);
+  assert.equal(r.calls.length, 2);
+});
+test('one field of a key is changed without touching the others', () => {
+  const r = rig();
+  r.key('k0', { url: 'http://x', label: 'old' });
+  r.hub.change('patchKey', [r.id, 'k0', { label: 'new' }]);
+  r.hub.change('patchKey', [r.id, 'k0', { color: 'red' }]);
+  assert.deepEqual(model.keyOf(r.hub.config, r.id, 'k0'), { label: 'new', url: 'http://x', color: 'red' });
+});

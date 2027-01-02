@@ -68,9 +68,10 @@ class RawInput extends EventEmitter {
       if (notAPad(d.page, d.usage)) continue;
       const old = this.byHandle.get(d.handle);
       const same = old && old.path === d.path;
+      if (same) old.key = keyOf(d); // the container may be known only now
       seen.set(d.handle, same ? old : { path: d.path, key: keyOf(d), page: d.page, usage: d.usage, decoder: d.page === 1 && d.usage === 6 ? new KeyboardDecoder() : new HidDecoder(d.page) });
       const key = keyOf(d);
-      const pad = pads.get(key) || { key, kind: 'hid', container: key, vid: d.vid, pid: d.pid, name: '', keyboard: false };
+      const pad = pads.get(key) || { key, kind: 'hid', container: d.container || '', vid: d.vid, pid: d.pid, name: '', keyboard: false };
       pad.name ||= d.name;
       pad.keyboard ||= d.page === 1 && d.usage === 6;
       pads.set(key, pad);

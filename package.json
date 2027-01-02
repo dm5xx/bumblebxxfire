@@ -1,7 +1,7 @@
 {
   "name": "bumblebxxfire",
   "productName": "BumbleBXXFire",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Keypads and MIDI pads fire web addresses: one press, one command (Windows, Electron)",
   "main": "src/main.js",
   "engines": {

@@ -8,7 +8,7 @@
 // Bindings belong to the device (which key sends what), commands belong to the profile (what the key does).
 const layouts = require('./layouts');
 const { validCode, codeText } = require('./codes');
-const { isColor } = require('./launchpad');
+const { isColor, bindings: launchpadKeys } = require('./launchpad');
 
 const SCHEMA = 3;
 const DEFAULT_PROFILE = 'Standard';
@@ -24,6 +24,7 @@ const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
 const text = (v, max) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '').slice(0, max);
 const line = (v, max) => text(v, 4 * max).replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max);
 const clone = (v) => structuredClone(v);
+const socket = (v) => text(v, 80).replace(/^built-in:.*/, ''); // 0.2.1 could store a made up one
 const safeId = (v) => typeof v === 'string' && v.length <= 80 && /^(hid|midi):/.test(v);
 const TILE = /^(k\d{1,3}|[ts][0-7]|n[0-7][lpr])$/;
 
@@ -67,7 +68,7 @@ function cleanDevice(raw) {
     layoutId: layouts.byId(raw.layoutId) ? raw.layoutId : 'custom', custom: layouts.customSize(raw.custom), bindings: {},
   };
   if (midi) device.port = text(raw.port, 120);
-  else Object.assign(device, { vid: usb(raw.vid), pid: usb(raw.pid), container: text(raw.container, 80) });
+  else Object.assign(device, { vid: usb(raw.vid), pid: usb(raw.pid), container: socket(raw.container) });
   for (const [code, b] of Object.entries(isObject(raw.bindings) ? raw.bindings : {}).slice(0, LIMITS.bindings)) {
     if (validCode(code) && isObject(b) && TILE.test(b.tile)) device.bindings[code] = { tile: b.tile, text: line(b.text, 60) || codeText(code) };
   }
@@ -106,6 +107,14 @@ function load(raw) {
   if (profiles.length) config.profiles = profiles;
   config.activeProfile = config.profiles.some((p) => p.name === data.activeProfile) ? data.activeProfile : config.profiles[0].name;
   return config;
+}
+
+/** Is this a whole configuration and not some other JSON file? load() itself takes anything and keeps what is valid. */
+function checkBackup(raw) {
+  if (isObject(raw) && raw.bumblebxxfire !== undefined) throw new ModelError('This file holds only one profile. Use "Load profile ..." for it.');
+  const version = isObject(raw) && (raw.schemaVersion === undefined ? raw.version : raw.schemaVersion);
+  const whole = version === SCHEMA ? Array.isArray(raw.devices) && Array.isArray(raw.profiles) : version === 2 ? isObject(raw.profiles) && Object.keys(raw.profiles).length > 0 : version === 1 ? isObject(raw.devices) : Number.isInteger(version) && version > SCHEMA; // newer: load() says so
+  if (!whole) throw new ModelError('This is not a backup of BumbleBXXFire');
 }
 
 // ---- schema 1 and 2 -------------------------------------------------------------------------------------------------
@@ -177,6 +186,12 @@ const device = (config, id) => config.devices.find((d) => d.id === id) || null;
 const keyOf = (config, deviceId, tile) => (activeProfile(config).keys[deviceId] || {})[tile] || null;
 const codeOf = (dev, tile) => Object.keys(dev.bindings).find((c) => dev.bindings[c].tile === tile) || null;
 
+/** What a code means on this pad: {tile, text} or null. Keys that the chosen picture does not have mean nothing. */
+function bindingOf(dev, code) {
+  const b = Object.hasOwn(dev.bindings, code) ? dev.bindings[code] : null;
+  return b && layouts.layoutOf(dev).tiles.some((t) => t.id === b.tile) ? b : null;
+}
+
 /**
  * Which configured device is this one? The same USB socket first, then the only free one of the same kind: a pad may
  * move to another socket. Two free pads of the same kind cannot be told apart: null, the user decides.
@@ -212,21 +227,30 @@ function addDevice(config, found, { name, layoutId, custom } = {}) {
     for (let n = 2; device(config, id); n++) id = `${base}#${n}`;
   }
   const dev = cleanDevice({ ...found, id, name: name || found.name, layoutId: layoutId || layouts.suggest(found), custom });
-  const model = layouts.layoutOf(dev).leds;
-  if (model) for (const [code, tile] of Object.entries(require('./launchpad').bindings(model))) dev.bindings[code] = { tile, text: codeText(code) };
+  const leds = layouts.layoutOf(dev).leds;
+  if (leds) dev.bindings = factoryKeys(leds);
   config.devices.push(dev);
   return id;
 }
+
+/** The keys of a Launchpad as its maker numbers them. */
+const factoryKeys = (leds) => Object.fromEntries(Object.entries(launchpadKeys(leds)).map(([code, tile]) => [code, { tile, text: codeText(code) }]));
+/** Nothing learned by hand: no keys, or exactly those of one of the models. */
+const untouched = (bindings) => [{}, factoryKeys('mk1'), factoryKeys('mk3')].some((f) => Object.keys(f).length === Object.keys(bindings).length && Object.keys(f).every((c) => bindings[c] && bindings[c].tile === f[c].tile));
 
 /** New name or layout. Commands of tiles that the new layout does not have are kept and come back with the old layout. */
 function updateDevice(config, id, { name, layoutId, custom, container } = {}) {
   const dev = needDevice(config, id);
   if (name !== undefined) dev.name = line(name, LIMITS.label) || dev.name;
   if (custom !== undefined) dev.custom = layouts.customSize(custom);
-  if (container !== undefined && dev.kind === 'hid') dev.container = text(container, 80);
+  if (container !== undefined && dev.kind === 'hid') dev.container = socket(container);
   if (layoutId !== undefined) {
     if (layoutId !== 'custom' && !layouts.byId(layoutId)) throw new ModelError('Unknown layout');
+    const before = layouts.layoutOf(dev).leds;
     dev.layoutId = layoutId;
+    const { leds } = layouts.layoutOf(dev);
+    // another model numbers its keys in another way: what was known would fire other keys
+    if (leds && leds !== before && (before || untouched(dev.bindings))) dev.bindings = factoryKeys(leds);
   }
 }
 
@@ -259,6 +283,9 @@ function setKey(config, id, tile, raw) {
   if (key) keys[tile] = key; else delete keys[tile];
 }
 
+/** Changes some fields of a key, the others stay as they are now. */
+function patchKey(config, id, tile, part) { setKey(config, id, tile, { ...keyOf(config, id, tile), ...(isObject(part) ? part : {}) }); }
+
 /** The commands of two tiles change places; the learned codes stay with the real keys. */
 function swapKeys(config, id, a, b) {
   const ka = keyOf(config, id, a);
@@ -269,7 +296,7 @@ function swapKeys(config, id, a, b) {
 
 function setColor(config, id, tiles, field, color) {
   if (field !== 'color' && field !== 'pushColor') throw new ModelError('This key does not exist on the pad');
-  for (const t of tiles) setKey(config, id, t, { ...keyOf(config, id, t), [field]: color });
+  for (const t of tiles) patchKey(config, id, t, { [field]: color });
 }
 
 function profileName(config, name, except) {
@@ -322,7 +349,7 @@ function exportProfile(config, name) {
 function importProfile(config, doc) {
   if (!isObject(doc) || (doc.bumblebxxfire !== 1 && doc.bumblebxxfire !== 2)) throw new ModelError('This is not a profile of BumbleBXXFire');
   const old = doc.bumblebxxfire === 1;
-  if (old && !isObject(doc.data)) throw new ModelError('This is not a profile of BumbleBXXFire');
+  if (old ? !isObject(doc.data) : !Number.isInteger(doc.schemaVersion)) throw new ModelError('This is not a profile of BumbleBXXFire');
   const wanted = line(old ? doc.profile : isObject(doc.profile) && doc.profile.name, LIMITS.name) || 'Import';
   const source = load(old
     ? { version: 2, activeProfile: wanted, profiles: { [wanted]: doc.data } }
@@ -339,6 +366,6 @@ function importProfile(config, doc) {
 }
 
 module.exports = {
-  SCHEMA, LIMITS, GUARDS, LANGUAGES, ModelError, empty, load, cleanKey, midiId, activeProfile, device, keyOf, codeOf, match, addDevice, updateDevice, removeDevice,
-  bind, unbind, setKey, swapKeys, setColor, addProfile, renameProfile, removeProfile, switchProfile, setSettings, exportProfile, importProfile,
+  SCHEMA, LIMITS, GUARDS, LANGUAGES, ModelError, empty, load, checkBackup, cleanKey, midiId, activeProfile, device, keyOf, codeOf, bindingOf, match, addDevice, updateDevice, removeDevice,
+  bind, unbind, setKey, patchKey, swapKeys, setColor, addProfile, renameProfile, removeProfile, switchProfile, setSettings, exportProfile, importProfile,
 };

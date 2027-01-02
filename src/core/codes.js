@@ -60,7 +60,12 @@ class KeyboardDecoder {
 /** Any other HID report. An empty one (only the report id) releases what was down. */
 class HidDecoder {
   constructor(page) { this.page = page; this.reset(); }
-  reset() { this.last = null; this.held = new Set(); }
+  reset() {
+    this.last = null;
+    this.held = new Set();
+    this.releases = this.page === 0x0c; // does this device tell when nothing is pressed any more? Media keys always do
+    this.since = new Set();             // codes since the last such report: still held, or held again after another key was let go
+  }
 
   /**
    * Mirabox / Ajazz Stream Dock: "ACK" .. "OK" .., the key in byte 9, in byte 10 whether it is down. Older models send
@@ -80,12 +85,14 @@ class HidDecoder {
     if ((ack === 0 || ack === 1) && bytes.length > ack + 10) return this.streamDock(bytes.subarray(ack));
     const out = [];
     const release = () => { if (this.last) out.push({ ...this.last, phase: 'up' }); this.last = null; };
-    if (!bytes.length || bytes.subarray(1).every((b) => b === 0)) { release(); return out; }
+    if (!bytes.length || bytes.subarray(1).every((b) => b === 0)) { release(); this.releases = true; this.since.clear(); return out; }
     let end = Math.min(bytes.length, HID_CODE_BYTES);
     while (end > 1 && bytes[end - 1] === 0) end--;
     const body = hex(bytes.subarray(0, end));
     const code = `h${this.page.toString(16)}:${body}`;
     if (this.last && this.last.code !== code) release();
+    if (this.releases && this.since.has(code)) return out;
+    this.since.add(code);
     this.last = { code, phase: 'down', text: (this.page === 0x0c && mediaName(bytes)) || body };
     out.push(this.last);
     return out;

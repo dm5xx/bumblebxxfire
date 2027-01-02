@@ -5,13 +5,14 @@
   const folded = new Set(JSON.parse(localStorage.getItem('folded') || '[]'));
   const tiles = new Map(); // "<pad>|<tile>" -> element
   const at = (id, tile) => `${id}|${tile}`;
+  const narrow = matchMedia('(max-width:1020px)');
   const isEdit = () => S.snap.mode === 'edit';
 
   /** What a key does, in one short line. */
   function short(k) {
     if (!k) return '';
     if (k.mode === 'profile') return k.profile ? `⇄ ${k.profile}` : '';
-    return (k.url || '').replace(/^https?:\/\/([^/@]*@)?/i, '');
+    return (k.url || '').replace(/^https?:\/\/([^/?#]*@)?/i, '');
   }
   const usable = (k) => Boolean(k && (k.mode === 'profile' ? k.profile : k.url));
 
@@ -23,6 +24,8 @@
     S.picked = { id, tile: S.set.has(tile) ? tile : [...S.set].at(-1) };
     for (const [k, el] of tiles) el.classList.toggle('sel', k.startsWith(`${id}|`) && S.set.has(k.slice(id.length + 1)));
     BX.editor.render();
+    const form = BX.$('editor');
+    if (form && !add && narrow.matches) form.scrollIntoView({ block: 'start', behavior: 'smooth' }); // it is below all pads then
   }
 
   function keyButton(dev, tile, small) {
@@ -30,11 +33,13 @@
     const code = codeOf(dev, tile.id);
     const sign = { left: '↺ ', push: '● ', right: '↻ ' }[tile.part] || '';
     const edit = isEdit();
+    const drawn = S.snap.activeProfile;
+    const press = () => (drawn === S.snap.activeProfile ? call('fire', dev.id, tile.id) : BX.toast(t('The profile has just changed. Look and press again.')));
     const title = [BX.partName(tile.id), short(k), code ? t('Sends: {code}', { code: dev.bindings[code].text }) : t('Not learned yet')].filter(Boolean).join('\n');
     const el = h('button.key', {
       type: 'button', title, draggable: edit ? 'true' : null, 'data-tile': tile.id, 'data-f': `tile ${at(dev.id, tile.id)}`, 'aria-label': nameOf(dev.id, tile.id),
       style: k && k.color ? { '--gc': S.colors[k.color] } : null,
-      onclick: (e) => (isEdit() ? select(dev.id, tile.id, e.ctrlKey || e.shiftKey) : call('fire', dev.id, tile.id)),
+      onclick: (e) => (isEdit() ? select(dev.id, tile.id, e.ctrlKey || e.shiftKey) : press()),
       onkeydown: (e) => move(e, dev, tile),
       ondragstart: (e) => e.dataTransfer.setData('text/plain', at(dev.id, tile.id)),
       ondragover: (e) => { e.preventDefault(); el.classList.add('drop'); },
@@ -126,6 +131,7 @@
   function state(e) {
     const k = at(e.id, e.tile);
     if (['empty', 'guarded', 'paused', 'busy'].includes(e.state)) { shake(k); return; }
+    if (e.of !== undefined && e.of !== S.snap.activeProfile) return; // the answer to a command of another profile
     S.status.set(k, { ...e, at: Date.now() });
     mark(e.id, e.tile);
     if (e.state === 'failed') shake(k);
@@ -169,9 +175,10 @@
     if (S.picked && !(BX.device(S.picked.id) || { layout: { tiles: [] } }).layout.tiles.some((x) => x.id === S.picked.tile)) { S.picked = null; S.set.clear(); }
     if (isEdit() && !S.picked) { S.picked = { id: s.devices[0].id, tile: s.devices[0].layout.tiles[0].id }; S.set = new Set([S.picked.tile]); }
     side = isEdit() ? side || h('div.card.side', { id: 'editor' }) : null;
+    const typing = side && side.contains(document.activeElement) ? document.activeElement : null; // the editor stays the same element, only the focus gets lost
+    BX.drawing = true; // it leaves the page for a moment; draw() ends this
     const work = h('div.work', null, h('div', null, s.devices.map(bank), h('div.card', null, h('h2', null, t('Last commands'), h('span.gap'), h('button.x.s', { onclick: () => { S.log = []; history(); } }, t('Clear'))), h('div.dbg', { id: 'history' }))), side);
     work.classList.toggle('edit', isEdit());
-    const typing = side && side.contains(document.activeElement) ? document.activeElement : null; // the editor stays the same element, only the focus gets lost
     draw(BX.$('page-pads'), bar(), work);
     if (typing) typing.focus({ preventScroll: true });
     history();

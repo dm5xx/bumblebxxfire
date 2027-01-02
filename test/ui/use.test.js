@@ -22,7 +22,7 @@ test('using: answers, errors, second press, lock, and two presses at once', asyn
     await tile(a, 'k2').click();
     await tile(a, 'k2').getByText('Press again').waitFor();
     assert.ok(!box.calls.some((c) => c.url === '/danger'));
-    await sleep(200);
+    await sleep(700); // a double click does not confirm
     await tile(a, 'k2').click();
     await until('danger', () => box.calls.some((c) => c.url === '/danger'));
     await tile(a, 'k3').click();

@@ -149,6 +149,7 @@ test('holding Enter on a dangerous key does not confirm it', async () => {
     await page.keyboard.up('Enter');
     await tile(a, 'k0').getByText('Press again').waitFor();
     assert.equal(box.calls.length, 0);
+    await sleep(700);
     await page.keyboard.press('Enter');
     await until('second press', () => box.calls.length === 1);
   } finally { await a.close(); await box.close(); }

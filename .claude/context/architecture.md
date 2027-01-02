@@ -32,8 +32,16 @@ one such pad is there. A pad that stands in this way does not overwrite the reme
 
 - While a new pad is looked for (`hub.discovering`) known pads only report themselves. Hiding or minimising the window ends
   Set up, learning and looking (`gone`); on other pages the banner "Set up" stays visible.
-- `main.js remind()`: a failed key, or a press while "Set up" is on, becomes a Windows message when our window is not in front
-  (setting `notify`); on other pages of the window a toast.
+- `main.js remind()`: a failed key, a press while locked, the first press of a "2x" key, or a press while "Set up" is on, becomes a Windows message when our window is not in front
+  (setting `notify`); in the window a failure is a toast on every page, the same one only once in 9 s.
+- Second press (`confirm`): counts from 0.6 s to 3 s after the first; every press that comes too early starts the 0.6 s again (user decision 2027-01-02).
+- A "down" within 30 ms after the "up" of the same key is contact chatter, not a press. Knob turns are exempt.
+- `model.bindingOf()` is the only way from a code to a key: keys that the chosen picture does not have mean nothing, their commands stay stored.
+- Another Launchpad model loads the key numbers of that model, learned keys of that pad are replaced (user decision 2027-01-02), Undo brings them back.
+- HID reports: once a device has sent an empty report, a code counts again only after the next empty one (media keys from the start). Pads that never
+  send one: every report is a press.
+- The page changes single fields with `patchKey`, never the whole key. A new drawing waits until the mouse button is up (`app.js everything()`).
+- A backup is checked by `model.checkBackup`; `load()` itself takes anything and keeps what is valid.
 - Guard, arming and the swallow window use a clock that only goes forward (`clock`), `now` is only for `{time}`. Armed keys end by
   identity, not by comparing times: timers may end a little early.
 - Learning ignores a pad until it was silent for 250 ms after a learned key (macros, two collections send more than one code).

@@ -155,3 +155,11 @@ test('a file that another program holds for a moment is read a little later', (t
   new Store(file).save(model.empty());
   assert.equal(new Store(file, { io }).load().notice, null);
 });
+test('raw input: Windows tells the socket of a pad late, its keys arrive all the same', (t) => {
+  const r = raw(t, [keyboard('1', '')]);
+  assert.deepEqual([r.lists[0][0].key, r.lists[0][0].container], ['built-in:1:2', ''], 'a made up key is no socket');
+  r.list = [keyboard('1', 'pad')];
+  r.raw.scan(); r.raw.listen(['pad']);
+  r.message(typed(1, 0x64));
+  assert.deepEqual(r.got, ['pad k0:64 down']);
+});

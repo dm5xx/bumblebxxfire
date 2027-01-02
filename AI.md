@@ -70,7 +70,7 @@ Take the file of the person and change only `profile`: its `name`, and the keys 
   - `url`: the address, http or https
   - `method`: `"POST"`, then also `body`. Left out = GET
   - `mode`: `"open"` opens the address in the browser; `"profile"` changes the profile, its name stands in `profile`
-  - `confirm`: `true` = fires only at the second press within 3 seconds
+  - `confirm`: `true` = fires only at a second press, 0.6 to 3 seconds after the first one (a double click does nothing)
   - `color`: red, orange, yellow, lime, cyan, blue, purple, pink or white
   - `guard`: 200, 500, 1000 or 2000 = milliseconds in which another press is ignored
 

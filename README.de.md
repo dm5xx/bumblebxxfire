@@ -9,7 +9,7 @@ Antenne umschalten, Box sperren, einen Ablauf in SSA² starten, das DX-Cluster �
 
 - **Antenne wechseln, ohne ein Fenster zu suchen.** Taste 1 ist der Beam, Taste 2 der Dipol. Das geht auch, wenn dein Logbuch vorn liegt und das Fenster von BumbleBXXFire zu ist.
 - **Ein Pad für Alltag und Contest.** Ein Profil enthält alle Befehle. Eine Taste stellt das ganze Pad um.
-- **Gefährliches braucht zwei Drücke.** „PA an“ feuert erst, wenn du innerhalb von 3 Sekunden noch einmal drückst.
+- **Gefährliches braucht zwei Drücke.** „PA an“ feuert erst, wenn du kurz wartest und innerhalb von 3 Sekunden noch einmal drückst. Ein Doppelklick löst nichts aus.
 - **Eine Taste, die nicht geht, meldet sich.** Rot im Fenster, und als Windows-Meldung, wenn ein anderes Programm vorn liegt.
 - **Drehen statt drücken.** Jeder Drehknopf hat drei Befehle: links, drücken, rechts.
 

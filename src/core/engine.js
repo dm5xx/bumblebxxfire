@@ -9,7 +9,9 @@ const model = require('./model');
 const layouts = require('./layouts');
 
 const CONFIRM_MS = 3000;
+const CONFIRM_PAUSE_MS = 600; // a double click or a knob that goes on turning must not confirm
 const BOUNCE_MS = 100;       // a worn switch closes twice within a few ms
+const RELEASE_MS = 30;       // ... and once more while it is let go
 const VALUE_GAP_MS = 50;     // a turned controller sends hundreds of values: only the newest one goes out
 const QUIET_MS = 250;        // learning: what a pad sends right after a key still belongs to that press (macros, two collections)
 const PER_KEY = 4;           // calls of one key at the same time; more are refused, never queued: a late switch command is dangerous
@@ -30,6 +32,7 @@ class Engine extends EventEmitter {
     this.total = 0;
     this.lastFire = new Map();
     this.armed = new Map();
+    this.released = new Map(); // when a key was let go
     this.values = new Map();   // controllers: last value per pad and code
     this.streams = new Map();  // keys with trigger "value": newest value that waits
     this.counts = new Map();
@@ -68,14 +71,16 @@ class Engine extends EventEmitter {
   input(id, event) {
     const dev = model.device(this.config(), id);
     if (!dev) return;
-    const exact = event.phase === 'value' ? dev.bindings[`${event.code}=${event.value}`] : null;
-    const bound = exact || dev.bindings[event.code] || null;
+    const exact = event.phase === 'value' ? model.bindingOf(dev, `${event.code}=${event.value}`) : null;
+    const bound = exact || model.bindingOf(dev, event.code);
     this.emit('input', { id, ...event, tile: bound ? bound.tile : null });
     const rising = event.phase === 'down' || (event.phase === 'value' && this.rises(id, event));
     if (this.learning) { if (this.learning.id === id) this.learn(dev, event); return; }
     if (!bound) return;
-    if (event.phase === 'up') return;
     if (this.mode === 'edit') { if (rising || exact) this.emit('pick', { id, tile: bound.tile }); return; }
+    const k = `${id}|${bound.tile}`;
+    if (event.phase === 'up') { this.released.set(k, this.clock()); return; }
+    if (event.phase === 'down' && !turns(bound.tile) && this.clock() - (this.released.get(k) ?? -Infinity) < RELEASE_MS) return;
     const key = model.keyOf(this.config(), id, bound.tile);
     if (event.phase === 'value' && !exact && key && key.url && key.trigger === 'value') this.stream(id, bound.tile, event.value);
     else if (rising || exact) this.fire(id, bound.tile, { value: event.value });
@@ -109,24 +114,28 @@ class Engine extends EventEmitter {
 
   guardOf(id, tile, key) {
     if (key.guard !== undefined) return key.guard;
-    return /^n\d[lr]$/.test(tile) ? 0 : BOUNCE_MS;
+    return turns(tile) ? 0 : BOUNCE_MS;
   }
 
   /** Fires a key. The promise ends when the call has ended; it never rejects. */
   async fire(id, tile, { value } = {}) {
     const key = model.keyOf(this.config(), id, tile);
     const k = `${id}|${tile}`;
-    if (this.paused) return this.say(id, tile, 'paused');
+    if (this.paused) return this.say(id, tile, 'paused', { label: (key || {}).label });
     if (!key || (key.mode === 'profile' ? !key.profile : !key.url)) return this.say(id, tile, 'empty');
     const at = this.clock();
-    if (at - (this.lastFire.get(k) ?? -Infinity) < this.guardOf(id, tile, key)) return this.say(id, tile, 'guarded');
+    const armed = key.confirm && this.armed.get(k);
+    if (armed && at <= armed.until && at < armed.ready) { armed.ready = at + CONFIRM_PAUSE_MS; return this.say(id, tile, 'guarded'); }
+    if (at - (this.lastFire.get(k) ?? -Infinity) < this.guardOf(id, tile, key)) {
+      if (armed) armed.ready = at + CONFIRM_PAUSE_MS;
+      return this.say(id, tile, 'guarded');
+    }
     this.lastFire.set(k, at);
     if (key.confirm) {
-      const before = this.armed.get(k);
-      if (!before || before.until < at) {
-        const mine = { until: at + CONFIRM_MS };
+      if (!armed || armed.until < at) {
+        const mine = { until: at + CONFIRM_MS, ready: at + CONFIRM_PAUSE_MS };
         this.armed.set(k, mine);
-        this.say(id, tile, 'armed');
+        this.say(id, tile, 'armed', { label: key.label });
         await this.wait(CONFIRM_MS);
         if (this.armed.get(k) === mine) { this.armed.delete(k); this.say(id, tile, 'idle'); }
         return undefined;
@@ -145,7 +154,7 @@ class Engine extends EventEmitter {
     const profile = this.config().activeProfile;
     const count = (this.counts.get(k) || 0) + 1;
     this.counts.set(k, count);
-    this.say(id, tile, 'running', { count });
+    this.say(id, tile, 'running', { count, of: profile });
     let result;
     try {
       result = await this.run(key, {
@@ -158,7 +167,7 @@ class Engine extends EventEmitter {
     this.total--;
     const left = this.running.get(k) - 1;
     if (left) this.running.set(k, left); else this.running.delete(k);
-    return this.say(id, tile, result.ok ? 'ok' : 'failed', { ...result, count, label: key.label, left });
+    return this.say(id, tile, result.ok ? 'ok' : 'failed', { ...result, count, label: key.label, left, of: profile });
   }
 
   /** Controller that is being turned: one call at a time, and after it the newest value. */
@@ -187,6 +196,8 @@ class Engine extends EventEmitter {
   }
 }
 
+/** Turning a knob sends many signals, all of them are meant. */
+const turns = (tile) => /^n\d[lr]$/.test(tile);
 const split = (k) => { const i = k.lastIndexOf('|'); return [k.slice(0, i), k.slice(i + 1)]; };
 
 module.exports = { Engine, CONFIRM_MS, PER_KEY };

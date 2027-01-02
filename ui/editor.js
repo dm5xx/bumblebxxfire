@@ -5,7 +5,7 @@
 
   async function save(part) {
     const { id, tile } = S.picked;
-    await change('setKey', id, tile, { ...key(id, tile), ...part });
+    await change('patchKey', id, tile, part);
   }
   async function clear() {
     if (!S.picked || !key(S.picked.id, S.picked.tile)) return;

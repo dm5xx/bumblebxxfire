@@ -21,19 +21,27 @@ BX.h = (what, props, ...children) => {
   return el;
 };
 
+/** Text that was carried over into a new field is no change for the browser: says so itself when the field is left. */
+function keep(field, text) {
+  const left = () => { if (BX.drawing) return; field.removeEventListener('blur', left); if (field.value === text) field.dispatchEvent(new Event('change', { bubbles: true })); };
+  field.addEventListener('blur', left);
+}
+
 /** Draws a part of the page again without taking the cursor or half typed text away. */
 BX.draw = (box, ...children) => {
   const active = document.activeElement;
   const id = active && box.contains(active) ? active.dataset.f || active.id : null;
   const typed = id && active.matches('input:not([type=checkbox]),textarea') ? { value: active.value, from: active.selectionStart, to: active.selectionEnd, was: active.defaultValue } : null;
   const scroll = box.scrollTop;
+  BX.drawing = true; // taking a field off the page is no "left the field"
   box.replaceChildren(...children.flat().filter(Boolean));
+  BX.drawing = false;
   box.scrollTop = scroll;
   if (!id) return;
   const again = [...box.querySelectorAll('[data-f],[id]')].find((e) => (e.dataset.f || e.id) === id);
   if (!again) return;
   again.focus({ preventScroll: true });
-  if (typed && active.dataset.of === again.dataset.of && again.value !== typed.value) { again.value = typed.value; try { again.setSelectionRange(typed.from, typed.to); } catch { /* numbers have no selection */ } }
+  if (typed && active.dataset.of === again.dataset.of && again.value !== typed.value) { again.value = typed.value; keep(again, typed.value); try { again.setSelectionRange(typed.from, typed.to); } catch { /* numbers have no selection */ } }
 };
 
 BX.toast = (text, { bad = false, undo = false } = {}) => {

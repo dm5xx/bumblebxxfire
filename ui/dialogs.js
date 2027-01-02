@@ -152,16 +152,17 @@
   /** "What should this key do?" as pictures. */
   function what() {
     const { id, tile } = S.picked;
-    const save = (part) => change('setKey', id, tile, { ...BX.key(id, tile), ...part });
+    const save = (part) => change('patchKey', id, tile, part);
     const web = (mode, title, hint, example) => {
       const v = { url: mode === (BX.key(id, tile) || {}).mode || !mode ? (BX.key(id, tile) || {}).url || '' : '', name: (BX.key(id, tile) || {}).label || '' };
       open('web', (box, close) => {
-        const ok = () => BX.editor.goodUrl(v.url.trim()) && v.url.trim();
-        const sync = () => { BX.$('web-use').disabled = !ok(); };
+        const full = () => { const u = v.url.trim(); return !u || /^https?:|:\/\//i.test(u) ? u : `${mode ? 'https' : 'http'}://${u}`; };
+        const ok = () => Boolean(full()) && BX.editor.goodUrl(full());
+        const sync = () => { BX.$('web-use').disabled = !ok(); BX.$('web-msg').textContent = full() && !ok() ? t('The address must start with http:// or https://') : ''; };
         draw(box, h('h2.huge', null, t(title)), h('p.center', null, t(hint)), h('div.form', null,
-          label(t('Address'), h('input', { 'data-f': 'web-url', value: v.url, placeholder: example, maxlength: S.limits.url, spellcheck: 'false', oninput: (ev) => { v.url = ev.target.value; if (/^[\w-]+(\.[\w-]+)+/.test(v.url)) v.url = `${mode ? 'https' : 'http'}://${v.url}`; sync(); } })),
+          label(t('Address'), h('input', { 'data-f': 'web-url', value: v.url, placeholder: example, maxlength: S.limits.url, spellcheck: 'false', oninput: (ev) => { v.url = ev.target.value; sync(); } })), h('div.msg', { id: 'web-msg', role: 'status' }),
           label(t('Name on the key'), h('input', { 'data-f': 'web-name', value: v.name, maxlength: S.limits.label, oninput: (ev) => { v.name = ev.target.value; } }))),
-        end(h('button.x', { onclick: () => { close(); what(); } }, t('Back')), h('span.gap'), h('button.x.p.large', { id: 'web-use', onclick: async () => { if (await save({ mode, url: v.url.trim(), label: v.name }) !== undefined) close(); } }, t('Done'))));
+        end(h('button.x', { onclick: () => { close(); what(); } }, t('Back')), h('span.gap'), h('button.x.p.large', { id: 'web-use', onclick: async () => { if (await save({ mode, url: full(), label: v.name }) !== undefined) close(); } }, t('Done'))));
         sync();
       });
     };
@@ -181,18 +182,20 @@
 
   function profiles() {
     const v = { name: '', copy: true };
+    let renamed = null;
+    const now = async (i) => { await renamed; return S.snap.profiles[i]; }; // a click right after typing comes before the new name is known
     open('profiles', (box, close) => {
       const s = S.snap;
       const addNow = async () => { if (await change('addProfile', v.name, v.copy) !== undefined) { v.name = ''; BX.$('profile-new').value = ''; } };
       draw(box, h('h2', null, t('Profiles')), h('p.l', null, t('A profile holds the commands of all pads. What the keys send is learned once and stays the same in every profile.')),
-        h('table', null, s.profiles.map((name) => h('tr', null,
-          h('td', null, h('input', { value: name, 'data-f': `rename ${name}`, 'aria-label': t('Name'), maxlength: S.limits.name, onchange: async (e) => { if (await change('renameProfile', name, e.target.value) === undefined) e.target.value = name; } })),
-          h('td', { style: { width: '1%', 'white-space': 'nowrap' } }, h('button.x.s', { disabled: name === s.activeProfile, onclick: () => change('switchProfile', name) }, name === s.activeProfile ? t('active') : t('Use')), ' ',
-            h('button.x.s.d', { disabled: s.profiles.length < 2, 'aria-label': t('Delete {name}', { name }), onclick: async () => { if (await change('removeProfile', name) !== undefined) BX.toast(t('{name} deleted', { name }), { undo: true }); } }, t('Delete')))))),
+        h('table', null, s.profiles.map((name, i) => h('tr', null,
+          h('td', null, h('input', { value: name, 'data-f': `rename ${name}`, 'aria-label': t('Name'), maxlength: S.limits.name, onchange: async (e) => { renamed = change('renameProfile', name, e.target.value); if (await renamed === undefined) e.target.value = name; } })),
+          h('td', { style: { width: '1%', 'white-space': 'nowrap' } }, h('button.x.s', { disabled: name === s.activeProfile, onclick: async () => change('switchProfile', await now(i)) }, name === s.activeProfile ? t('active') : t('Use')), ' ',
+            h('button.x.s.d', { disabled: s.profiles.length < 2, 'aria-label': t('Delete {name}', { name }), onclick: async () => { const is = await now(i); if (await change('removeProfile', is) !== undefined) BX.toast(t('{name} deleted', { name: is }), { undo: true }); } }, t('Delete')))))),
         h('h3', null, t('New profile')), h('div.row', null, h('input', { id: 'profile-new', style: { flex: '1', width: 'auto' }, placeholder: t('Name, e.g. Contest'), maxlength: S.limits.name, value: v.name, oninput: (e) => { v.name = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter') addNow(); } }), h('button.x.p', { id: 'profile-add', onclick: addNow }, t('Create'))),
         h('label.chk', { style: { 'margin-top': '8px' } }, h('input', { type: 'checkbox', checked: v.copy, onchange: (e) => { v.copy = e.target.checked; } }), t('Start with a copy of {name}', { name: s.activeProfile })),
         h('h3', null, t('Files')), h('p.hint', null, t('The file contains the addresses as you typed them, also logins. Pass it on only to people you trust.')),
-        h('div.row', null, h('button.x', { onclick: async () => { const f = await call('exportProfile'); if (f) BX.toast(t('Saved: {file}', { file: f })); } }, t('Save active profile ...')), h('button.x', { onclick: async () => { const n = await call('importProfile'); if (n) BX.toast(t('Profile {name} loaded', { name: n }), { undo: true }); } }, t('Load profile ...'))),
+        h('div.row', null, h('button.x', { onclick: async () => { const f = await call('exportProfile'); if (f) BX.toast(t('Saved: {file}', { file: f })); } }, t('Save active profile ...')), h('button.x', { onclick: async () => { const n = await call('importProfile'); if (n) BX.toast(t('Profile {name} is loaded and active now', { name: n }), { undo: true }); } }, t('Load profile ...'))),
         end(h('button.x.p', { onclick: close }, t('Close'))));
     });
   }
@@ -222,25 +225,47 @@
     },
   };
   const FIELDS = { bank: ['Bank', '0'], pin: ['Output (from 0)', '0'], number: ['Value of the bank', '1'], button: ['Name of the button', ''], snapshot: ['Name of the snapshot', ''], device: ['Name of the device', ''] };
-  const host = (v) => v.trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
+  const host = (v) => v.trim().replace(/^https?:\/\//i, '').replace(/[/?#].*$/, '');
+
+  const place = (v) => { const a = host(v); return BX.editor.goodUrl(`http://${a}/`) && a && !/\s|:$/.test(a) && (!/^[\d.]+(:\d+)?$/.test(a) || /^(\d+\.){3}\d+(:|$)/.test(a)) ? a : ''; };
+  const ASK = { '/set': ['bank', 'pin'], '/Set': ['bank', 'number'] };
+
+  /** Reads an address that was made here: {kind, address, bank, pin, ...} or null for any other one. */
+  function read(app, k) {
+    const m = k && k.url && !k.mode && k.method !== 'POST' && /^http:\/\/([^/?#]+)(\/.*)$/.exec(k.url);
+    if (!m) return null;
+    const [, where, ...numbers] = /^(\/[a-z]+?)(\d+)\/(\d+)/i.exec(m[2]) || [];
+    const values = Object.fromEntries((ASK[where] || []).map((f, i) => [f, numbers[i]]));
+    const q = new URLSearchParams(m[2].split('?')[1] || '');
+    for (const [f, name] of Object.entries({ button: 'command', snapshot: 'snapshot', device: 'device', bank: 'bank', pin: 'pin' })) if (q.has(name)) values[f] = q.get(name);
+    const kind = Object.entries(READY[app].kinds).find(([, [, fields, make]]) => fields.every((f) => values[f] !== undefined) && make(values) === m[2]);
+    return kind ? { ...values, kind: kind[0], address: m[1] } : null;
+  }
+  /** Where the box is: as other keys have it. */
+  const usual = (app) => Object.values(S.snap.keys).flatMap((keys) => Object.values(keys)).map((k) => read(app, k)).find(Boolean)?.address;
 
   /** @param {object} k the key as it is now: a name that came from here follows the new command, the user's own one stays */
   function ready(app, use, back, k) {
     const last = S.ready || {};
-    const v = { app, kind: 'on', address: last.address || {}, bank: '0', pin: '0', number: '1', button: '', snapshot: '', device: last.device || '', name: null };
+    const was = read(app, k);
+    const { address: at, ...values } = was || {};
+    // a key with another command starts empty: nothing may look as if the key did this already
+    const v = { app, kind: 'on', address: { ...last.address }, bank: k.url && !was ? '' : '0', pin: '', number: '', button: '', snapshot: '', device: last.device || '', name: null, ...values };
+    v.address[app] = at ?? v.address[app] ?? usual(app) ?? READY[app].address;
     const made = Object.values(READY).flatMap((a) => Object.values(a.kinds).map((x) => t(x[0])));
     if (k.label && !made.includes(k.label) && !(k.url || '').endsWith(`=${e(k.label)}`)) v.name = k.label;
     const name = () => v.name ?? (v.kind === 'command' ? v.button : v.kind === 'snapshot' ? v.snapshot : t(READY[v.app].kinds[v.kind][0]));
     const wrong = () => READY[v.app].kinds[v.kind][1].some((f) => FIELDS[f][1] && v[f].trim() && !digits(v[f]));
-    const url = () => { const a = READY[v.app]; return `http://${host(v.address[v.app] || a.address)}${a.kinds[v.kind][2](v)}`; };
-    const complete = () => READY[v.app].kinds[v.kind][1].every((f) => v[f].trim() !== '') && !wrong();
+    const url = () => { const a = READY[v.app]; return `http://${place(v.address[v.app])}${a.kinds[v.kind][2](v)}`; };
+    const complete = () => READY[v.app].kinds[v.kind][1].every((f) => v[f].trim() !== '') && !wrong() && Boolean(place(v.address[v.app]));
+    const missing = () => READY[v.app].kinds[v.kind][1].find((f) => v[f].trim() === '');
     open('ready', (box, close) => {
       const a = READY[v.app];
       if (!a.kinds[v.kind]) v.kind = Object.keys(a.kinds)[0];
-      const show = () => { BX.$('ready-url').textContent = complete() ? url() : ''; BX.$('ready-msg').textContent = wrong() ? t('Only digits here') : ''; if (v.name === null) BX.$('ready-name').value = name(); BX.$('ready-use').disabled = !complete(); };
+      const show = () => { BX.$('ready-url').textContent = complete() ? url() : missing() ? t('Still missing: {field}', { field: t(FIELDS[missing()][0]) }) : ''; BX.$('ready-msg').textContent = !place(v.address[v.app]) ? t('This address is not complete') : wrong() ? t('Only digits here') : ''; if (v.name === null) BX.$('ready-name').value = name(); BX.$('ready-use').disabled = !complete(); };
       draw(box, h('h2.huge', null, t(a.ask)), h('div.form', null,
         h('div.kinds', { role: 'radiogroup' }, Object.entries(a.kinds).map(([id, k]) => h('button.x', { type: 'button', role: 'radio', 'data-kind': id, 'aria-checked': String(id === v.kind), onclick: () => { v.kind = id; S.redraw(); } }, t(k[0])))),
-        label(t('Address of {name}', { name: a.title }), h('input', { 'data-f': 'address', value: v.address[v.app] || a.address, oninput: (ev) => { v.address[v.app] = ev.target.value; show(); } })),
+        label(t('Address of {name}', { name: a.title }), h('input', { 'data-f': 'address', value: v.address[v.app], placeholder: a.address, oninput: (ev) => { v.address[v.app] = ev.target.value; show(); } })),
         a.kinds[v.kind][1].map((f) => label(t(FIELDS[f][0]), h('input', { 'data-f': `v ${f}`, value: v[f], inputmode: FIELDS[f][1] ? 'numeric' : null, oninput: (ev) => { v[f] = ev.target.value; show(); } }))),
         h('div.msg', { id: 'ready-msg', role: 'status' }),
         label(t('Name on the key'), h('input', { 'data-f': 'ready-name', id: 'ready-name', value: name(), maxlength: S.limits.label, oninput: (ev) => { v.name = ev.target.value; } })),

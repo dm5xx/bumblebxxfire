@@ -5,7 +5,7 @@ Files with line counts and purpose, classes with methods, exports, page function
 
 ### src/
 
-- **main.js** (215) - Electron main process: window, tray, files. Keys are read and commands run here, so they work while the window is hidden.
+- **main.js** (217) - Electron main process: window, tray, files. Keys are read and commands run here, so they work while the window is hidden.
 - **preload.js** (10) - The only door between the page and the program. Answers are {value} or {error, values}: an Error would lose its fields here.
 - **titlebar.js** (73) - Lime title bar in the DeviceClass3 look (same file in dc3-penetration-test, paxx, superstationautomation2). Windows/Linux: the native caption is hidden, the native window buttons stay (titleBarOverlay, lime), and ever...
   exports: `windowOptions, attach, LIME`
@@ -14,7 +14,7 @@ Files with line counts and purpose, classes with methods, exports, page function
 
 - **rawinput-api.js** (115) - The Windows calls behind rawinput.js (user32, hid, cfgmgr32) through koffi. 64-bit Windows only.
   exports: `create, instanceId, propertyKey`
-- **rawinput.js** (136) - Windows Raw Input: reads every HID device beside Windows itself. Windows opens keyboards exclusively, so WebHID and node-hid never get the keys of a macro pad ("top-level collections opened by Windows for system use")...
+- **rawinput.js** (137) - Windows Raw Input: reads every HID device beside Windows itself. Windows opens keyboards exclusively, so WebHID and node-hid never get the keys of a macro pad ("top-level collections opened by Windows for system use")...
   **RawInput**: `start, stop, soon, listen, discover, scan, subscribe, register, message, input, problem`
   exports: `RawInput`
 - **store.js** (75) - The configuration file. Written beside and renamed, so a crash or a full disk leaves the old file whole; the version before is kept as .bak. A damaged file is put aside, never overwritten.
@@ -25,15 +25,15 @@ Files with line counts and purpose, classes with methods, exports, page function
 
 - **actions.js** (110) - Runs the command of a key: calls a URL or opens it in the browser. One call, one answer, never a second try: a repeated "toggle" would switch back.
   exports: `run, expand, parseUrl, maskUrl, PLACEHOLDERS, TIMEOUT_MS`
-- **codes.js** (137) - Turns what a device sends into events {code, phase, text}. The code is the name of a physical key in the bindings: k<mods>:<scan code>   keyboard key with the modifiers held on the same device, e.g. k5:1e (Ctrl+Alt+A)...
+- **codes.js** (144) - Turns what a device sends into events {code, phase, text}. The code is the name of a physical key in the bindings: k<mods>:<scan code>   keyboard key with the modifiers held on the same device, e.g. k5:1e (Ctrl+Alt+A)...
   **KeyboardDecoder**: `reset, push, event`
   **HidDecoder**: `reset, streamDock, push`
   exports: `KeyboardDecoder, HidDecoder, decodeMidi, codeText, reachesOthers, validCode, hex`
-- **de.js** (353) - German texts; the key is the English text (see i18n.js). test/i18n.test.js finds missing and unused ones.
-- **engine.js** (192) - From a key press to its command. Gets decoded events (codes.js), knows what is being learned, what may fire and what is running, and tells the rest of the program about it. No I/O: the call itself (`run`) and the cloc...
+- **de.js** (362) - German texts; the key is the English text (see i18n.js). test/i18n.test.js finds missing and unused ones.
+- **engine.js** (203) - From a key press to its command. Gets decoded events (codes.js), knows what is being learned, what may fire and what is running, and tells the rest of the program about it. No I/O: the call itself (`run`) and the cloc...
   **Engine**: `setMode, setPaused, calm, startLearning, skipLearning, stopLearning, nextToLearn, tellLearning, offline, input, rises, learn, guardOf, fire, call, stream, say`
   exports: `Engine, CONFIRM_MS, PER_KEY`
-- **hub.js** (209) - Brings the parts together: pads that come and go, their signals, the configuration, LEDs, and what the page shows. Everything outside (files, Windows, MIDI, windows) is reached through `io`, so all of it runs in tests.
+- **hub.js** (211) - Brings the parts together: pads that come and go, their signals, the configuration, LEDs, and what the page shows. Everything outside (files, Windows, MIDI, windows) is reached through `io`, so all of it runs in tests.
   **Hub**: `config, hidDevices, midiPorts, prepare, assign, discover, hidInput, known, found, midiInput, swallows, bind, learned, change, replug, changed, undo, replaced, exportProfile, importProfile, restore, setMode, setPaused, snapshot, publish`
   exports: `Hub`
 - **i18n.js** (12) - English and German texts. The English text is the key; a text without a translation shows in English (a test finds it). Used by the program (require) and by the page (script tag, after de.js).
@@ -46,9 +46,9 @@ Files with line counts and purpose, classes with methods, exports, page function
 - **leds.js** (59) - Lights of pads with LEDs: the colour of the key at rest, its push colour while the command runs, red for a moment when it failed.
   **Leds**: `lit, connected, offline, close, refresh, refreshAll, show, state`
   exports: `Leds`
-- **model.js** (344) - The configuration: shape, checks, migration and every change of it. Plain data in, plain data out; no files, no Electron.  { schemaVersion: 3, activeProfile, settings: { language, tray, autostart, sound, notify }, dev...
+- **model.js** (371) - The configuration: shape, checks, migration and every change of it. Plain data in, plain data out; no files, no Electron.  { schemaVersion: 3, activeProfile, settings: { language, tray, autostart, sound, notify }, dev...
   **ModelError**: ``
-  exports: `SCHEMA, LIMITS, GUARDS, LANGUAGES, ModelError, empty, load, cleanKey, midiId, activeProfile, device, keyOf, codeOf, match, addDevice, updateDevice, removeDevice, bind, unbind, setKey, swapKeys, setColor, addProfile, renameProfile, removeProfile, switchProfile, setSettings, exportProfile, importProfile,`
+  exports: `SCHEMA, LIMITS, GUARDS, LANGUAGES, ModelError, empty, load, checkBackup, cleanKey, midiId, activeProfile, device, keyOf, codeOf, bindingOf, match, addDevice, updateDevice, removeDevice, bind, unbind, setKey, patchKey, swapKeys, setColor, addProfile, renameProfile, removeProfile, switchProfile, setSettings, exportProfile, importProfile,`
 - **session.js** (41) - The configuration in use: every change is made on a copy, saved, and can be taken back.
   **Session**: `change, replace, undo`
   exports: `Session`
@@ -56,17 +56,18 @@ Files with line counts and purpose, classes with methods, exports, page function
 ### ui/
 
 - **app.css** (218) - Look of caesar (DeviceClass3 web/index.html): same colours, cards, keys, chips, toasts.
-- **app.js** (110) - Start of the page: tabs, top bar, messages of the program.
+- **app.js** (136) - Start of the page: tabs, top bar, messages of the program.
   BX: `setMode, language`
-- **dialogs.js** (258) - Dialogs: add a pad, edit a pad, profiles, ready-made addresses.
+- **dialogs.js** (283) - Dialogs: add a pad, edit a pad, profiles, ready-made addresses.
   BX: `dialogs`
-- **dom.js** (66) - Small helpers of the page. h() builds elements from text only: a name or an address can never become HTML.
+- **dom.js** (74) - Small helpers of the page. h() builds elements from text only: a name or an address can never become HTML.
+  BX: `drawing`
 - **editor.js** (89) - The form beside the pads: what the chosen key does. Every field saves itself when it is left; "Undo" takes it back.
   BX: `editor`
 - **index.html** (34)
 - **midi.js** (49) - MIDI of the page (Web MIDI exists only here): hands every message to the program and sends its lights to the pads. Opened only when a MIDI pad is in the list or is being looked for, because Windows gives a MIDI port t...
   BX: `midi`
-- **pads.js** (182) - The pads page: profiles, pads as bank cards, keys.
+- **pads.js** (189) - The pads page: profiles, pads as bank cards, keys.
   BX: `pads`
 - **pages.js** (51) - The pages Signals, Settings and Help.
   BX: `pages`
@@ -75,13 +76,14 @@ Files with line counts and purpose, classes with methods, exports, page function
 
 ### test/
 
-- **actions.test.js** (50)
+- **actions.test.js** (53)
   - GET and POST arrive once, with placeholders made safe for their place
   - a login in the address goes into the header and never into the result
   - a refusal with HTTP 200 is a failure (caesar, ok:false); other answers are fine
   - 404, closed connection, nobody there, silence: a reason, no exception, no second try
   - open hands the address to the browser, other protocols never
-- **adapters.test.js** (157)
+  - a password with an @ is hidden completely
+- **adapters.test.js** (165)
   - store: first start, save, load, backup of the change before
   - store: damaged or missing file -> backup, both damaged -> empty; nothing is thrown away
   - store: old file is taken over and kept, a newer one stops the start untouched
@@ -94,11 +96,12 @@ Files with line counts and purpose, classes with methods, exports, page function
   - device paths and property keys
   - this computer: devices have paths, and the parts of one device share a container
   - a file that another program holds for a moment is read a little later
+  - raw input: Windows tells the socket of a pad late, its keys arrive all the same
 - **ai.test.js** (37) - AI.md promises that an AI can write a file the program accepts: its example goes through the real import.
   - the example of AI.md is taken over completely, nothing is dropped
   - keys taught on this computer stay when the file of the AI comes back
   - the guard times and limits in AI.md are those of the program
-- **codes.test.js** (111)
+- **codes.test.js** (124)
   - a key with modifiers is one code, released with the same code
   - keys the program in front gets as well
   - the example pad of the films sends what the help recommends
@@ -112,7 +115,8 @@ Files with line counts and purpose, classes with methods, exports, page function
   - Stream Dock with releases: one press is one key, also while others are held
   - MIDI messages
   - stored codes: names and check
-- **engine.test.js** (326) - A hub with a clock, calls and a page that the test holds in its hands.
+  - HID reports with releases: a key that is still held is no new press
+- **engine.test.js** (413) - A hub with a clock, calls and a page that the test holds in its hands.
   - one press is one call, with its values; the answer colours the key
   - bouncing switches, own guard time, and knobs that may turn fast
   - a hanging device: presses are refused, never queued; other keys go on
@@ -138,10 +142,19 @@ Files with line counts and purpose, classes with methods, exports, page function
   - undo takes back the edit only: the profile in use and the sockets stay
   - a loaded profile finds no armed key
   - a MIDI pad that was gone for a moment, or got another layout, is prepared again
+  - a worn switch that closes again while it is let go is one press, also on a dangerous key
+  - dangerous key: a double click or a knob that goes on turning does not confirm
+  - dangerous key with a guard time of its own: a refused press starts the pause again, too
+  - keys that the chosen picture does not have fire nothing and are not kept from the page
+  - only a real backup replaces everything
+  - a pad without a known socket is used, and the socket is learned when Windows tells it
+  - replug works for one of two pads although Windows does not tell the socket
+  - a button of a controller that is let go while a pad is looked for works at the next press
+  - one field of a key is changed without touching the others
 - **i18n.test.js** (18)
   - every text has a German translation with the same places
   - values are put in and translated, unknown texts stay
-- **model.test.js** (183)
+- **model.test.js** (204)
   - every layout: unique ids and places inside the grid, knobs complete
   - suggested layout: USB ids, names, never a guess for a plain "Keyboard"
   - pads: same kind twice, other socket, two that cannot be told apart
@@ -154,10 +167,12 @@ Files with line counts and purpose, classes with methods, exports, page function
   - load: garbage in every place gives a valid configuration; newer and foreign files are refused
   - schema 1 and 2: commands stay, MIDI keys stay learned, different key orders of profiles are brought together
   - profile files: to another computer and back, old format, name made unique, refused ones change nothing
+  - the other Launchpad picture brings its own keys, the commands stay
+  - a profile file without its version is refused, a made up socket is forgotten
 
 ### test/ui/
 
-- **calm.test.js** (163) - What must not happen by accident or without being seen.
+- **calm.test.js** (164) - What must not happen by accident or without being seen.
   - a command that fails is seen: as a message of Windows in the background, as a toast on other pages
   - "Set up" cannot stay on unseen
   - a real key pressed while typing: the text stays with the key it was typed for
@@ -166,6 +181,13 @@ Files with line counts and purpose, classes with methods, exports, page function
   - small window: the message "Set up" stays below the top bar
   - holding Enter on a dangerous key does not confirm it
   - the picture of an own pad is the same in the page and in the program
+- **change.test.js** (161) - Changing a key must keep what it does, and nothing may go wrong silently.
+  - "Change" shows the command the key has; a missing or wrong address is told
+  - an address without http:// is completed, a wrong one is told
+  - the first click after typing counts, and text that is taken over by a new drawing is saved
+  - a click fires only what was on the screen, and an open list does not stop the drawing
+  - nothing fires silently in the background, a failure is told on the pads page, and it does not stick to another command
+  - small window: a chosen key brings its form into view
 - **edit.test.js** (71) - Setting up keys and profiles.
   - editing: fields save themselves, colours, copy and paste, swap, several keys, undo
   - profiles: new, rename, change by key, delete and undo
@@ -174,7 +196,7 @@ Files with line counts and purpose, classes with methods, exports, page function
   - own picture, leaving a key out, going on later, other ways into the assistant
   - a pad that types letters: big warning while learning and beside the key, gone with F13
   - the same pad in another socket, a second one of the same kind, unplugged
-- **lib.js** (83) - Starts the real program with an empty data folder of its own. Pads are played in through the same functions Raw Input uses.
+- **lib.js** (85) - Starts the real program with an empty data folder of its own. Pads are played in through the same functions Raw Input uses.
   exports: `open, device, until, sleep, KEYPAD, ROOT`
 - **ready.js** (16) - A program with one pad of 12 keys in its list, for the tests of daily use.
   exports: `ID, ready, tile`

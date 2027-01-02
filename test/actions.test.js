@@ -48,3 +48,6 @@ test('open hands the address to the browser, other protocols never', async () =>
   assert.equal((await actions.run({ mode: 'open', url: 'https://a.b' }, {}, { openExternal: async () => { throw new Error('no browser'); } })).ok, false);
   assert.match((await actions.run({ mode: 'open', url: 'https://a.b' }, {}, { openExternal: () => new Promise(() => {}), timeout: 20 })).error, /No answer/);
 });
+test('a password with an @ is hidden completely', () => {
+  assert.equal(require('../src/core/actions').maskUrl('http://user:p@ss@host/a?x=b@c'), 'http://***@host/a?x=b@c');
+});
